@@ -78,15 +78,13 @@ public class GateStockOptionsRestApiClient
         => SendAsync<GateStockOptionOrderDetail>(OrderPath(orderId), HttpMethod.Get, ct, expectedId: orderId);
 
     /// <summary>Signed terminal orders by creation time (Unix seconds). Up to 100 per page.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<GateStockOptionResponse<GateStockOptionPage<GateStockOptionOrderDetail>>>> GetOrderHistoryAsync(
         string underlying = null, string symbol = null, GateStockOptionOrderSide? side = null,
         DateTime? beginTime = null, DateTime? endTime = null, int? page = null, int? pageSize = null, CancellationToken ct = default)
     {
-        if (beginTime?.ToUniversalTime() > endTime?.ToUniversalTime())
-            throw new ArgumentException("Begin time must not follow end time", nameof(beginTime));
         var query = Filters(underlying, symbol, side);
-        query.AddOptional("begin_time", beginTime?.ConvertToSeconds());
-        query.AddOptional("end_time", endTime?.ConvertToSeconds());
+        GateHistoryTime.AddRange(query, beginTime, endTime, "begin_time", "end_time", nameof(beginTime));
         AddPage(query, page, pageSize, 100);
         return SendAsync<GateStockOptionPage<GateStockOptionOrderDetail>>("orders/history", HttpMethod.Get, ct, query: query);
     }

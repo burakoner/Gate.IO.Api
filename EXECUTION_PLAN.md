@@ -2,7 +2,23 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 34, 24 December 2026
+## Current turn — 35, 24 December 2026
+
+**NO-GO.** CR-06 closed. Ten of the original twelve findings plus CR-13 and CR-14 addressed. CR-07, CR-12 and new CR-15 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201; package version stays 4.106.144.
+
+- **CR-06 — history time zones.** Reproduced a 10,800-second shift at UTC+03. On all nine signed GETs, convert Local to UTC, interpret Unspecified as UTC and compare the exact seconds sent. Preserve rounding, zero, omission and filter names. A reversed range now also fails locally on standard Dual and Fixed Term. No library-wide conversion changes.
+- Checked [Stock Options orders](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptionorderhistory), Earn [Dual](https://www.gate.com/docs/developers/apiv4/en/earn/#dual-investment-order-list), [Stock Dual](https://www.gate.com/docs/developers/apiv4/en/earn/#list-stock-dual-investment-orders), [Fixed Term](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-history), and [Launch](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md): LaunchPool rewards, both HODLer histories and both CandyDrop histories. The dedicated Stock Options and Launch website pages could not be retrieved; used Gate's SDK guides and [OpenAPI](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/openapi.yaml) (v4.106.195). Keep existing seconds where a filter description omits units. LaunchPool pledge strings have no inferred zone.
+- For the 17 Unix-second response fields in those modules and HODLer/CandyDrop UTC text writers, untagged values no longer shift by the host offset when saved. Keep JSON subsecond truncation separate from request rounding. [Migration notes](README.md#history-timestamps).
+
+Verification: 38 of 60 new cases failed before the fix on a UTC+03 host. All 60 now pass; 390 focused and 3,340 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No live requests, PublicIntegration, LiveCapture, publication or push.
+
+### Remaining release work
+
+- Turn 36 — **CR-15 (high), Fixed Term business errors.** User requested a separate turn. Prioritize before CR-07 because two writes are affected. Fake HTTP 200 with `{"code":7,"message":"denied"}` produced `Success=true` for [history](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-history), [subscription](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription) and [early redemption](https://www.gate.com/docs/developers/apiv4/en/earn/#redeem), even synthesizing a non-null redemption result. Gate documents code zero as success. Check all five operations sharing `SendFixedTermDataRequestAsync`, including product-by-asset and lend list. Verify required evidence per endpoint, missing/ambiguous envelopes, both RawResponse modes, no retry and preservation of usable write identities. **Review turns 33–36, docs and this plan at the end of turn 36.**
+- Turn 37 (subject to review) — **CR-07:** exact amounts and numeric-token precision limits. Reproduced `filled_total: "1,00"` becoming 100 on single Spot placement. Check both routes and related decimals. Confirm policy before treating a different but valid echoed amount or limit price as a mismatch.
+- Turn 38 (subject to review) — **CR-12:** TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
+
+## Development turn 34, 24 December 2026
 
 **NO-GO.** CR-14 closed. Nine of the original twelve findings and both subsequent Spot findings are addressed. CR-06, CR-07 and CR-12 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201; package version stays 4.106.144.
 
@@ -11,12 +27,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - Use exact decimal strings for returned order amount and price; do not parse `"1,00"` as 100. Use the existing decimal response reader for numeric fields, including fractional timestamps. Updated seven existing test cases that had unrelated mock acknowledgements or no batch results.
 
 Verification: 60 of the first 66 regression cases failed before the fix. 79 new cases; 504 focused and 3,280 offline tests passed. Release solution built with zero warnings/errors. Both RawResponse modes covered; examples compiled only. No live calls, PublicIntegration, LiveCapture, publication or push.
-
-### Remaining release work
-
-- Turn 35 — **CR-06:** time zones in Stock Options, Earn and Launch.
-- Turn 36 — **CR-07:** exact amounts, including numeric-token precision limits. Reproduced `filled_total: "1,00"` becoming 100 on single Spot placement; verify both placement routes and related decimal fields. Confirm policy before treating a different but valid echoed amount or limit price as an order mismatch. Review turns 33–36, documentation and release blockers at the end of turn 36.
-- Turn 37 (subject to review) — **CR-12:** TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
 
 ## Development turn 33, 24 December 2026
 
@@ -222,7 +232,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 34. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
+- Current catch-up development turn: 35. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

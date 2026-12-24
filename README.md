@@ -109,6 +109,16 @@ The reviewed Bot, OTC bank and pre-upload, announcement and CrossEx capacity rea
 - [Balance records](https://www.gate.com/docs/developers/apiv4/en/stock/#query-user-balance-records) and [executions](https://www.gate.com/docs/developers/apiv4/en/stock/#query-order-trade-records) require an explicit `data.list` of nonempty objects. An empty array is valid. Missing lists, invalid counts or incomplete responses are not proof of zero activity. `Detail` stays a string.
 - [Stock Options writes](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionApiResponse.md) require only an empty `label`, a timestamp and one result in `data`: `id` for order actions, `order_id` for position closing or boolean `success: true` for bulk cancellation. A top-level message, ID or status flag invalidates the acknowledgement. No typed data is returned for contradictory responses.
 
+**Open Fixed Term issue ([CR-15](EXECUTION_PLAN.md#remaining-release-work)):** `GetFixedTermHistoryAsync`, `CreateFixedTermLendAsync` and `RedeemFixedTermOrderAsync` can report success for a nonzero Gate code in an HTTP 200 response. Do not rely on `Success` for these operations or automatically retry. Reconcile with Gate independently.
+
+### History timestamps
+
+Prefer UTC for [Stock Options order history](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptionorderhistory), Earn [Dual](https://www.gate.com/docs/developers/apiv4/en/earn/#dual-investment-order-list), [Stock Dual](https://www.gate.com/docs/developers/apiv4/en/earn/#list-stock-dual-investment-orders) and [Fixed Term](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-history) history, and [Launch](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md) reward, participation and distribution queries.
+
+- `Local` is converted to the corresponding UTC instant. `Unspecified` means UTC, not the machine's time zone. For example, 11:00 at UTC+03 and 08:00 UTC on the same day select the same instant. Remove any manual adjustment made to compensate for the old Local bug.
+- Bounds are optional. The client compares the rounded Unix seconds it sends, so equal bounds are valid. A reversed range throws before HTTP, including on Dual and Fixed Term. The client keeps its existing seconds convention where Gate's filter descriptions omit the unit (Dual, Fixed Term and LaunchPool rewards).
+- When saving Stock Options, Stock Dual or LaunchPool response fields mapped as Unix seconds, or HODLer and CandyDrop UTC text, untagged values are written as UTC. JSON timestamps still drop fractional seconds. LaunchPool pledge dates remain literal strings with no inferred zone.
+
 ### Checking order identity
 
 Check `Success` first. An unverified read returns no typed `Data`. A failed placement, change or cancellation can still carry a different order ID or batch rows in `Data` for reconciliation. **Do not replay the request on that basis.** Check the original target and any returned IDs against order history. The client does not retry. Matching an ID alone does not establish execution or final cancellation.

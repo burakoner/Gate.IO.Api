@@ -79,12 +79,13 @@ public class GateLaunchRestApiClient
     }
 
     /// <summary>Signed reward history. The coin filter selects the reward currency.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateLaunchPoolRewardRecord>>> GetLaunchPoolRewardRecordsAsync(
         long? page = null, long? pageSize = null, DateTime? startTime = null, DateTime? endTime = null,
         string coin = null, CancellationToken ct = default)
     {
         var query = PoolPage(page, pageSize);
-        AddRange(query, startTime, endTime);
+        GateHistoryTime.AddRange(query, startTime, endTime, "start_time", "end_time", nameof(startTime));
         query.AddOptional("coin", Filter(coin, nameof(coin)));
         return GetListAsync<GateLaunchPoolRewardRecord>("get-user-reward-records", query, true, ct);
     }
@@ -124,22 +125,24 @@ public class GateLaunchRestApiClient
     }
 
     /// <summary>Signed participation history. Undetermined rewards are not zero.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateHodlerAirdropOrderRecord>>> GetHodlerAirdropOrderRecordsAsync(
         string keyword = null, DateTime? startTime = null, DateTime? endTime = null, int? page = null,
         int? size = null, CancellationToken ct = default)
     {
         var query = HodlerFilters(keyword, page, size);
-        AddRange(query, startTime, endTime, "start_timest", "end_timest");
+        GateHistoryTime.AddRange(query, startTime, endTime, "start_timest", "end_timest", nameof(startTime));
         return GetListAsync<GateHodlerAirdropOrderRecord>("hodler-airdrop/user-order-records", query, true, ct);
     }
 
     /// <summary>Signed distribution and exchange history.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateHodlerAirdropRecord>>> GetHodlerAirdropRecordsAsync(
         string keyword = null, DateTime? startTime = null, DateTime? endTime = null, int? page = null,
         int? size = null, CancellationToken ct = default)
     {
         var query = HodlerFilters(keyword, page, size);
-        AddRange(query, startTime, endTime, "start_timest", "end_timest");
+        GateHistoryTime.AddRange(query, startTime, endTime, "start_timest", "end_timest", nameof(startTime));
         return GetListAsync<GateHodlerAirdropRecord>("hodler-airdrop/user-airdrop-records", query, true, ct);
     }
 
@@ -206,23 +209,25 @@ public class GateLaunchRestApiClient
     }
 
     /// <summary>Signed CandyDrop participation and draw history.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateCandyDropParticipationRecord>>> GetCandyDropParticipationRecordsAsync(
         string currency = null, GateCandyDropParticipationStatus? status = null, DateTime? startTime = null,
         DateTime? endTime = null, int? page = null, int? limit = null, CancellationToken ct = default)
     {
         var query = CandyFilters(currency, limit, page);
         query.AddOptionalEnum("status", Defined(status, nameof(status)));
-        AddRange(query, startTime, endTime);
+        GateHistoryTime.AddRange(query, startTime, endTime, "start_time", "end_time", nameof(startTime));
         return GetListAsync<GateCandyDropParticipationRecord>("candydrop/participation-records", query, true, ct);
     }
 
     /// <summary>Signed CandyDrop distribution records, not a claim request.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateCandyDropAirdropRecord>>> GetCandyDropAirdropRecordsAsync(
         string currency = null, DateTime? startTime = null, DateTime? endTime = null,
         int? page = null, int? limit = null, CancellationToken ct = default)
     {
         var query = CandyFilters(currency, limit, page);
-        AddRange(query, startTime, endTime);
+        GateHistoryTime.AddRange(query, startTime, endTime, "start_time", "end_time", nameof(startTime));
         return GetListAsync<GateCandyDropAirdropRecord>("candydrop/airdrop-records", query, true, ct);
     }
 
@@ -247,15 +252,6 @@ public class GateLaunchRestApiClient
     {
         if (value.HasValue && !Enum.IsDefined(typeof(T), value.Value)) throw new ArgumentOutOfRangeException(name);
         return value;
-    }
-
-    private static void AddRange(ParameterCollection query, DateTime? startTime, DateTime? endTime,
-        string startKey = "start_time", string endKey = "end_time")
-    {
-        if (startTime?.ToUniversalTime() > endTime?.ToUniversalTime())
-            throw new ArgumentException("Start must not follow end", nameof(startTime));
-        query.AddOptional(startKey, startTime?.ConvertToSeconds());
-        query.AddOptional(endKey, endTime?.ConvertToSeconds());
     }
 
     private Task<RestCallResult<T>> PostAsync<T>(string path, object request, CancellationToken ct) where T : class

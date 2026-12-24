@@ -18,6 +18,6 @@ internal sealed class GateUnixSecondsConverter : JsonConverter
     public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
     {
         if (value == null) writer.WriteNull();
-        else writer.WriteValue(new DateTimeOffset((DateTime)value).ToUnixTimeSeconds());
+        else writer.WriteValue(new DateTimeOffset(GateHistoryTime.WithUtcDefault((DateTime)value)).ToUnixTimeSeconds());
     }
 }

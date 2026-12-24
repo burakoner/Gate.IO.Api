@@ -85,6 +85,7 @@ public partial class GateEarnRestApiClient
     }
 
     /// <summary>Signed stock order history, filtered in Unix seconds.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateEarnStockDualOrder>>> GetStockDualInvestmentOrdersAsync(
         DateTime? from = null, DateTime? to = null, GateEarnDualOptionType? type = null, GateEarnDualOrderQueryStatus? status = null,
         string coin = null, int? page = null, int? pageSize = null, int? limit = null, CancellationToken ct = default)
@@ -94,6 +95,7 @@ public partial class GateEarnRestApiClient
         }, ct);
 
     /// <summary>Signed stock order history. Gate applies defaults for omitted filters.</summary>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateEarnStockDualOrder>>> GetStockDualInvestmentOrdersAsync(
         GateEarnStockDualOrderQueryRequest request, CancellationToken ct = default)
     {
@@ -101,12 +103,10 @@ public partial class GateEarnRestApiClient
         if (request.Page <= 0) throw new ArgumentOutOfRangeException(nameof(request.Page));
         if (request.PageSize is <= 0 or > 100) throw new ArgumentOutOfRangeException(nameof(request.PageSize));
         if (request.Limit <= 0) throw new ArgumentOutOfRangeException(nameof(request.Limit));
-        if (request.From?.ToUniversalTime() > request.To?.ToUniversalTime())
-            throw new ArgumentException("Invalid time range", nameof(request.From));
         ValidateDualEnum(request.Status, nameof(request.Status));
         var query = DualFilters(request.Coin, request.Type);
         query.AddOptionalEnum("status", request.Status);
-        AddTimeRange(query, request.From, request.To);
+        GateHistoryTime.AddRange(query, request.From, request.To, "from", "to", nameof(request.From));
         AddPageSize(query, request.Page, request.PageSize);
         query.AddOptional("limit", request.Limit);
         return SendDualAsync<List<GateEarnStockDualOrder>>(StockDual + "orders", ct, true, query);

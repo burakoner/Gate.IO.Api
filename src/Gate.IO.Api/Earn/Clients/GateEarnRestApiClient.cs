@@ -16,12 +16,6 @@ public partial class GateEarnRestApiClient
     // Constructor
     internal GateEarnRestApiClient(GateRestApiClient root) => _ = root;
 
-    private static void AddTimeRange(ParameterCollection parameters, DateTime? from, DateTime? to)
-    {
-        parameters.AddOptional("from", from?.ConvertToSeconds());
-        parameters.AddOptional("to", to?.ConvertToSeconds());
-    }
-
     private static void AddPageSize(ParameterCollection parameters, long? page, long? pageSize)
     {
         parameters.AddOptional("page", page);
@@ -118,6 +112,7 @@ public partial class GateEarnRestApiClient
     /// <param name="limit">Maximum number of records returned in a single list</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateEarnDualOrder>>> GetDualInvestmentOrdersAsync(
         DateTime? from = null,
         DateTime? to = null,
@@ -144,10 +139,11 @@ public partial class GateEarnRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<List<GateEarnDualOrder>>> GetDualInvestmentOrdersAsync(GateEarnDualOrderQueryRequest request, CancellationToken ct = default)
     {
         var parameters = new ParameterCollection();
-        AddTimeRange(parameters, request.From, request.To);
+        GateHistoryTime.AddRange(parameters, request.From, request.To, "from", "to", nameof(request.From));
         parameters.AddOptionalEnum("type", request.Type);
         parameters.AddOptionalEnum("status", request.Status);
         parameters.AddOptional("coin", request.Coin);
@@ -969,6 +965,7 @@ public partial class GateEarnRestApiClient
     /// <param name="businessFilter">Business filter JSON</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<GateEarnFixedTermHistoryPage>> GetFixedTermHistoryAsync(
         GateEarnFixedTermHistoryType type,
         int page = 1,
@@ -1001,6 +998,7 @@ public partial class GateEarnRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<GateEarnFixedTermHistoryPage>> GetFixedTermHistoryAsync(GateEarnFixedTermHistoryRequest request, CancellationToken ct = default)
     {
         var parameters = new ParameterCollection
@@ -1012,8 +1010,7 @@ public partial class GateEarnRestApiClient
         parameters.AddOptional("product_id", request.ProductId);
         parameters.AddOptional("order_id", request.OrderId);
         parameters.AddOptional("asset", request.Asset);
-        parameters.AddOptional("start_at", request.StartAt?.ConvertToSeconds());
-        parameters.AddOptional("end_at", request.EndAt?.ConvertToSeconds());
+        GateHistoryTime.AddRange(parameters, request.StartAt, request.EndAt, "start_at", "end_at", nameof(request.StartAt));
         parameters.AddOptional("sub_business", request.SubBusiness);
         parameters.AddOptional("business_filter", request.BusinessFilter);
 

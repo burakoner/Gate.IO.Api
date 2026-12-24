@@ -43,7 +43,8 @@ internal sealed class GateLaunchUtcTextConverter : JsonConverter
         throw new JsonSerializationException("Expected a launch UTC date");
     }
 
-    internal static string FormatUtc(DateTime value) => value.ToUniversalTime().ToString(Format, CultureInfo.InvariantCulture);
+    internal static string FormatUtc(DateTime value)
+        => GateHistoryTime.WithUtcDefault(value).ToUniversalTime().ToString(Format, CultureInfo.InvariantCulture);
 
     public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
         => writer.WriteValue(value == null ? null : FormatUtc((DateTime)value));

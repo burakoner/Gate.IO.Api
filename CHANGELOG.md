@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 35, CR-06)
+  - [History timestamps](README.md#history-timestamps): nine Stock Options, Earn and Launch queries now send the correct UTC instant for Local inputs. Unspecified means UTC. The client compares the rounded seconds sent and rejects reversed ranges before HTTP. Remove manual offset workarounds.
+  - Saving Stock Options, Stock Dual and Launch response timestamps no longer shifts untagged UTC values by the machine offset. No public signature or version changes.
+  - Release build clean; 3,340 offline tests passed. [Three findings remain](EXECUTION_PLAN.md#remaining-release-work), including CR-15: Fixed Term can report success for a business error, including on subscription and early redemption.
+
 - Unreleased - 24 December 2026 (development turn 34, CR-14)
   - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify positive order IDs, submitted references and returned order details, including sparse ACK responses. Duplicate client references in a batch now fail before HTTP.
   - Inspect each batch item's `Succeeded` and error fields. A verified response can contain rejected orders. On a mismatch, use returned data only for reconciliation. Malformed results return no typed data. Never automatically retry an unconfirmed placement.
