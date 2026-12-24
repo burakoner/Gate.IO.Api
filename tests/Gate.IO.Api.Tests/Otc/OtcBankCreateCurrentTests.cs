@@ -339,7 +339,7 @@ public class OtcBankCreateCurrentTests
 
     private static GateOtcBankCreateRequest KeyRequest() => new()
     {
-        BankAccountName = "Ada", BankName = "Bank", BankCountry = "GB", BankAddress = "1 Street", Iban = "GB123", Swift = "BANKGB2L",
+        BankAccountName = "Ada", BankName = "Bank", BankCountry = "GB", BankAddress = "1 Street", Iban = "GB12345678", Swift = "BANKGB2L",
         DocumentationFileKey = "opaque-key", FileType = "image/png",
     };
     private static JObject Fixture() => (JObject)JsonFixture.Parse("Docs/Otc/bank_create.success.json");

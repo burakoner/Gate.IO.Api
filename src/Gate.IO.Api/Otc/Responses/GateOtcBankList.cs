@@ -12,7 +12,7 @@ public record GateOtcBankList
     public GateOtcBankQuota Quota { get; set; }
 
     /// <summary>Current matching bank count.</summary>
-    [JsonProperty("total_count")]
+    [JsonProperty("total_count"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? TotalCount { get; set; }
 }
 
@@ -24,26 +24,26 @@ public record GateOtcBankQuota
     public long? OwnerUserId { get; set; }
 
     /// <summary>Total limit.</summary>
-    [JsonProperty("total_limit")]
+    [JsonProperty("total_limit"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? TotalLimit { get; set; }
 
     /// <summary>Total occupied count.</summary>
-    [JsonProperty("total_occupied_count")]
+    [JsonProperty("total_occupied_count"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? TotalOccupiedCount { get; set; }
 
     /// <summary>Active limit.</summary>
-    [JsonProperty("active_limit")]
+    [JsonProperty("active_limit"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? ActiveLimit { get; set; }
 
     /// <summary>Active count.</summary>
-    [JsonProperty("active_count")]
+    [JsonProperty("active_count"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? ActiveCount { get; set; }
 
     /// <summary>Total remaining.</summary>
-    [JsonProperty("total_remaining")]
+    [JsonProperty("total_remaining"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? TotalRemaining { get; set; }
 
     /// <summary>Active remaining.</summary>
-    [JsonProperty("active_remaining")]
+    [JsonProperty("active_remaining"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? ActiveRemaining { get; set; }
 }

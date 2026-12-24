@@ -1,14 +1,14 @@
-namespace Gate.IO.Api.Otc;
+namespace Gate.IO.Api.Converters;
 
-/// <summary>Stops malformed OTC JSON from reaching the dependency's payload-bearing parser errors.</summary>
-internal sealed class GateOtcSensitiveEnvelopeConverter : JsonConverter
+/// <summary>Reject ambiguous responses without copying sensitive payloads into parser errors.</summary>
+internal sealed class GateSensitiveEnvelopeConverter : JsonConverter
 {
     public override bool CanConvert(Type objectType) => objectType == typeof(JToken);
     public override bool CanWrite => false;
 
     public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
     {
-        try { return JToken.ReadFrom(reader); }
+        try { return JToken.ReadFrom(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error }); }
         catch (JsonException) { return null; }
     }
 

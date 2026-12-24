@@ -4,7 +4,8 @@ namespace Gate.IO.Api.Otc;
 /// OTC bank card creation request
 /// </summary>
 [JsonConverter(typeof(GateOtcBankJsonConverter))]
-public record GateOtcBankCreateRequest
+[JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+public record GateOtcBankCreateRequest : GateOtcBankSubmission
 {
     /// <summary>
     /// Bank account name

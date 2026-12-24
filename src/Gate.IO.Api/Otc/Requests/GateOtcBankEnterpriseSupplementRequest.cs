@@ -4,7 +4,8 @@ namespace Gate.IO.Api.Otc;
 /// Enterprise OTC bank card supplement request
 /// </summary>
 [JsonConverter(typeof(GateOtcBankJsonConverter))]
-public record GateOtcBankEnterpriseSupplementRequest
+[JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+public record GateOtcBankEnterpriseSupplementRequest : GateOtcBankMultipartSupplementRequest
 {
     /// <summary>
     /// User ID

@@ -589,4 +589,17 @@ public class BotDecemberTests
         Assert.Equal("t1", stop.Data.TraceId);
         Assert.Single(handler.Requests);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AmbiguousWriteAcknowledgement_IsNotSuccess(bool raw)
+    {
+        var handler = Handler("""{"code":409,"code":200,"message":"ok","data":{"strategy_id":"id"}}""");
+        using var client = Client(handler, raw);
+        var result = await client.Bot.StopPortfolioAsync("id", GateBotStrategyType.SpotGrid);
+        Assert.False(result.Success);
+        Assert.Null(result.Data);
+        Assert.Single(handler.Requests);
+    }
 }

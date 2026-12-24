@@ -3,7 +3,7 @@ namespace Gate.IO.Api.Otc;
 /// <summary>
 /// Gate.IO OTC REST API Client
 /// </summary>
-public class GateOtcRestApiClient
+public partial class GateOtcRestApiClient
 {
     // Api
     private const string api = "api";
@@ -23,17 +23,6 @@ public class GateOtcRestApiClient
     {
         if (string.IsNullOrWhiteSpace(value))
             throw new ArgumentException($"{parameterName} is required", parameterName);
-    }
-
-    private async Task<RestCallResult<T>> SendOtcDataRequestAsync<T>(
-        string endpoint,
-        HttpMethod method,
-        CancellationToken ct,
-        ParameterCollection queryParameters = null,
-        ParameterCollection bodyParameters = null) where T : class
-    {
-        var result = await _.SendRequestInternal<GateOtcResponse<T>>(_.GetUrl(api, v4, otc, endpoint), method, ct, true, queryParameters, bodyParameters).ConfigureAwait(false);
-        return result.Success ? result.As(result.Data?.Data) : result.As<T>(default);
     }
 
     private static RestCallResult<T> AsSensitiveOtcFailure<T>(RestCallResult<JToken> result, JsonSerializer serializer, string diagnostic) where T : class
@@ -61,7 +50,7 @@ public class GateOtcRestApiClient
         bool requireTimestamp = false) where T : class
     {
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
+        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, endpoint), HttpMethod.Get, ct, true,
             queryParameters: query, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success) return AsSensitiveOtcFailure<T>(result, serializer, "Invalid OTC query response");
@@ -92,7 +81,7 @@ public class GateOtcRestApiClient
         string endpoint, ParameterCollection body, CancellationToken ct, bool orderCreation = false)
     {
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
+        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, endpoint), HttpMethod.Post, ct,
             true, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)
@@ -177,7 +166,7 @@ public class GateOtcRestApiClient
         body.AddOptionalEnum("scene", request.Scene);
         // Opaque signed S3 strings must not be normalized into dates by the JSON reader.
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
+        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, "upload/pre_upload"),
             HttpMethod.Post, ct, true, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)
@@ -444,19 +433,21 @@ public class GateOtcRestApiClient
     public Task<RestCallResult<GateOtcBankList>> GetBankListAsync(string iban = null, string bankName = null,
         bool? isSameNameAccount = null, CancellationToken ct = default)
     {
-        if (iban != null && (string.IsNullOrWhiteSpace(iban) || Encoding.UTF8.GetByteCount(iban) > 128))
+        if (string.IsNullOrWhiteSpace(iban)) iban = null;
+        if (string.IsNullOrWhiteSpace(bankName)) bankName = null;
+        if (iban != null && Encoding.UTF8.GetByteCount(iban) > 128)
             throw new ArgumentException("Expected a full IBAN up to 128 bytes", nameof(iban));
-        if (bankName != null && (string.IsNullOrWhiteSpace(bankName) || bankName.Count(c => !char.IsLowSurrogate(c)) > 255))
+        if (bankName != null && bankName.Count(c => !char.IsLowSurrogate(c)) > 255)
             throw new ArgumentException("Expected a bank name up to 255 characters", nameof(bankName));
         var parameters = new ParameterCollection();
         parameters.AddOptional("iban", iban);
         parameters.AddOptional("bank_name", bankName);
         if (isSameNameAccount.HasValue) parameters.Add("is_same_name_account", isSameNameAccount.Value ? 1 : 0);
-        return SendOtcQueryAsync<GateOtcBankList>("bank/list", parameters, ct, requireTimestamp: true);
+        return SendBankAsync<GateOtcBankList>("list", ct, query: parameters);
     }
 
     /// <summary>
-    /// Submit bank card materials using exactly one direct-file or pre-upload key source. Not review approval.
+    /// Submit categorized evidence or one legacy proof via multipart. Not review approval.
     /// https://www.gate.com/docs/developers/apiv4/en/otc/#create-bank-card
     /// </summary>
     /// <param name="request">Request</param>
@@ -464,19 +455,12 @@ public class GateOtcRestApiClient
     /// <returns></returns>
     public async Task<RestCallResult<GateOtcBankCreateResult>> CreateBankCardAsync(GateOtcBankCreateRequest request, CancellationToken ct = default)
     {
-        if (request == null)
-            throw new ArgumentNullException(nameof(request));
-
-        Require(request.BankAccountName, nameof(request.BankAccountName));
-        Require(request.BankName, nameof(request.BankName));
-        Require(request.BankCountry, nameof(request.BankCountry));
-        Require(request.BankAddress, nameof(request.BankAddress));
-        Require(request.Iban, nameof(request.Iban));
-        Require(request.Swift, nameof(request.Swift));
+        ValidateBankCreate(request);
         var sourceCount = (request.DocumentationFile != null ? 1 : 0) + (request.DocumentationUpload != null ? 1 : 0)
             + (request.DocumentationFileKey != null ? 1 : 0);
-        if (sourceCount == 0) throw new ArgumentException("Exactly one proof source is required", nameof(request.DocumentationFile));
-        if (sourceCount != 1) throw new ArgumentException("Proof sources are mutually exclusive", nameof(request));
+        var categorized = request.MaterialSchemaVersion.HasValue || request.BankMaterials != null;
+        if (sourceCount == 0 && (!categorized || request.FileType != null)) throw new ArgumentException("Exactly one proof source is required", nameof(request.DocumentationFile));
+        if (sourceCount > 1 || (categorized && sourceCount > 0)) throw new ArgumentException("Proof sources are mutually exclusive", nameof(request));
         var upload = request.DocumentationUpload;
         if (request.DocumentationFile != null)
         {
@@ -504,39 +488,11 @@ public class GateOtcRestApiClient
         form.AddOptional("agent_bank_swift", request.AgentBankSwift);
         form.AddOptional("documentation_file_key", request.DocumentationFileKey);
         form.AddOptional("file_type", request.FileType);
+        AddBankFields(form, request);
 
         var body = upload == null ? GateMultipartFormData.CreateBodyParameters(form)
             : GateMultipartFormData.CreateBodyParameters(form, "documentation_file", upload);
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
-        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, "bank/create"), HttpMethod.Post, ct,
-            true, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
-        if (!result.Success)
-            return AsSensitiveOtcFailure<GateOtcBankCreateResult>(result, serializer, "Invalid bank-create acknowledgement");
-        var token = result.Data;
-        if (!string.IsNullOrEmpty(result.Raw))
-        {
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            token = serializer.Deserialize<JToken>(reader);
-        }
-        if (token is not JObject envelope || envelope["code"]?.Type != JTokenType.Integer
-            || !int.TryParse(envelope["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
-            return result.AsError<GateOtcBankCreateResult>(new DeserializeError("Bank-create acknowledgement requires an integer business code", null));
-        if (code != 0)
-            return result.AsError<GateOtcBankCreateResult>(new ServerError(code,
-                envelope["message"]?.Type == JTokenType.String ? (string)envelope["message"] : "OTC bank submission rejected"));
-        try
-        {
-            var response = envelope.ToObject<GateOtcBankCreateResponse>(serializer);
-            response.Data.Code = response.Code;
-            response.Data.Message = response.Message;
-            response.Data.Timestamp = response.Timestamp;
-            return result.As(response.Data);
-        }
-        catch (JsonException)
-        {
-            return result.AsError<GateOtcBankCreateResult>(new DeserializeError("Invalid or incomplete bank-create acknowledgement", null));
-        }
+        return await SendBankAsync<GateOtcBankCreateResult>("create", ct, body: body).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -565,7 +521,7 @@ public class GateOtcRestApiClient
             { "bank_id", request.BankId },
         };
 
-        return _.SendRequestInternal<GateOtcActionResult>(_.GetUrl(api, v4, otc, "bank/delete"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendBankAsync<GateOtcActionResult>("delete", ct, body: parameters);
     }
 
     /// <summary>
@@ -594,7 +550,7 @@ public class GateOtcRestApiClient
             { "bank_id", request.BankId },
         };
 
-        return _.SendRequestInternal<GateOtcActionResult>(_.GetUrl(api, v4, otc, "bank/set_default"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendBankAsync<GateOtcActionResult>("set_default", ct, body: parameters);
     }
 
     /// <summary>
@@ -604,16 +560,7 @@ public class GateOtcRestApiClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<GateOtcBankSupplementChecklist>> GetBankSupplementChecklistAsync(string bankId, CancellationToken ct = default)
-    {
-        Require(bankId, nameof(bankId));
-
-        var parameters = new ParameterCollection
-        {
-            { "bank_id", bankId },
-        };
-
-        return SendOtcDataRequestAsync<GateOtcBankSupplementChecklist>("bank/bank_supplement_checklist", HttpMethod.Get, ct, parameters);
-    }
+        => GetChecklistAsync(bankId, null, ct);
 
     /// <summary>
     /// Submit personal bank materials selected from the matching checklist. Files and pre-upload JSON can be mixed.
@@ -638,7 +585,7 @@ public class GateOtcRestApiClient
         AddSupplementFile(files, "id_document_front", request.IdDocumentFront, request.IdDocumentFrontUpload, nameof(request.IdDocumentFront));
         AddSupplementFile(files, "id_document_back", request.IdDocumentBack, request.IdDocumentBackUpload, nameof(request.IdDocumentBack));
         AddSupplementFile(files, "address_proof", request.AddressProof, request.AddressProofUpload, nameof(request.AddressProof));
-        return SendOtcActionRequestAsync("bank/personal/bank_supplement", GateMultipartFormData.CreateBodyParameters(form, files), ct);
+        return SendBankAsync<GateOtcActionResult>("personal/bank_supplement", ct, body: SupplementForm(request, form, files));
     }
 
     /// <summary>
@@ -668,7 +615,7 @@ public class GateOtcRestApiClient
         AddSupplementFile(files, "share_holding_structure", request.ShareHoldingStructure, request.ShareHoldingStructureUpload, nameof(request.ShareHoldingStructure));
         AddSupplementFile(files, "funds_statement", request.FundsStatement, request.FundsStatementUpload, nameof(request.FundsStatement));
         AddSupplementFile(files, "additional", request.Additional, request.AdditionalUpload, nameof(request.Additional));
-        return SendOtcActionRequestAsync("bank/enterprise/bank_supplement", GateMultipartFormData.CreateBodyParameters(form, files), ct);
+        return SendBankAsync<GateOtcActionResult>("enterprise/bank_supplement", ct, body: SupplementForm(request, form, files));
     }
 
     /// <summary>

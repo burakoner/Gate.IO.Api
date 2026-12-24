@@ -5,8 +5,8 @@ public class GateOtcBankJsonConverter : JsonConverter
 {
     /// <inheritdoc />
     public override bool CanConvert(Type objectType)
-        => objectType == typeof(GateOtcBankCreateRequest) || objectType == typeof(GateOtcBankCreateResponse)
-        || objectType == typeof(GateOtcBankPersonalSupplementRequest) || objectType == typeof(GateOtcBankEnterpriseSupplementRequest)
+        => typeof(GateOtcBankSubmission).IsAssignableFrom(objectType) || objectType == typeof(GateOtcBankCreateResponse)
+        || objectType == typeof(GateOtcBankMaterialFile)
         || objectType == typeof(GateOtcMarkOrderPaidRequest);
 
     /// <inheritdoc />
@@ -21,12 +21,19 @@ public class GateOtcBankJsonConverter : JsonConverter
         try
         {
             reader.DateParseHandling = DateParseHandling.None;
-            json = JObject.Load(reader);
+            json = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
         }
         finally { reader.DateParseHandling = dateHandling; }
+        // Json.NET also matches DTO property names case-insensitively. Never let a second
+        // spelling override an earlier instruction (notably agreement_accepted).
+        if (json.Properties().Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != json.Count)
+            throw new JsonSerializationException("Ambiguous OTC submission field");
         object result = Activator.CreateInstance(objectType);
         using var tokenReader = json.CreateReader();
         serializer.Populate(tokenReader, result);
+        if (result is GateOtcBankSupplementRequest or GateOtcBankResubmitRequest
+            && string.IsNullOrWhiteSpace(((GateOtcBankSubmission)result).RequestId))
+            throw new JsonSerializationException("An explicit request_id is required");
         return result;
     }
 

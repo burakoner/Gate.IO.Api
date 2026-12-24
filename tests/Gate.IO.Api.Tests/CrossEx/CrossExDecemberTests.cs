@@ -454,4 +454,17 @@ public class CrossExDecemberTests
         var signature = Convert.ToHexString(HMACSHA512.HashData(Encoding.UTF8.GetBytes("secret"), Encoding.UTF8.GetBytes(payload))).ToLowerInvariant();
         Assert.Equal(signature, Assert.Single(request.Headers["SIGN"]));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AmbiguousWriteAcknowledgement_IsNotSuccess(bool raw)
+    {
+        var handler = Handler("""{"order_id":"12","order_id":"13","text":"ref"}""");
+        using var client = Client(handler, raw);
+        var result = await client.CrossEx.PlacePredictionOrderAsync(Limit());
+        Assert.False(result.Success);
+        Assert.Null(result.Data);
+        Assert.Single(handler.Requests);
+    }
 }

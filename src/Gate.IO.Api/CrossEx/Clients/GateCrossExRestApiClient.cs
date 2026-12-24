@@ -872,6 +872,7 @@ public partial class GateCrossExRestApiClient
         string endpoint, HttpMethod method, ParameterCollection query, ParameterCollection body, CancellationToken ct) where T : class
     {
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, crossex, endpoint),
             method, ct, true, queryParameters: query, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)

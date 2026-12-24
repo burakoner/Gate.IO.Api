@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 24, OTC bank applications and retrospective)
+  - Addressed [v4.106.199](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate OTC](https://www.gate.com/docs/developers/apiv4/en/otc/). Added requirements, detail, pending summary, compliance submission and rejected-application resubmission. Updated bank creation, checklist and personal/enterprise JSON and multipart submissions.
+  - [Usage and compatibility](README.md#otc-bank-applications-and-review): use full unmasked account numbers for creation and changes, send explicit consent only when required, keep idempotency keys and review versions, distinguish omitted categories from clearing them. Check structured business errors even on HTTP 200, including delete/default. Bank request metadata omits query values and bodies.
+  - Retrospective: reject duplicate JSON fields on the affected OTC, Bot and CrossEx acknowledgement paths. Release build clean; 2,643 offline tests passed including 455 OTC. No live operations, package version change or publication. [Three indexed entries remain](EXECUTION_PLAN.md).
+
 - Unreleased - 24 December 2026 (development turn 23, Bot API)
   - Reconciled [v4.106.167](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate Bot endpoints](https://www.gate.com/docs/developers/apiv4/en/bot/). Added smart positions, futures combos, explicit exit rules, recommendation exclusions, portfolio configuration, member positions and settlement progress.
   - Check business errors even on HTTP 200. Failed writes can carry a real identity and recovery instructions. Never treat acceptance as execution or settlement.

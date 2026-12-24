@@ -86,7 +86,7 @@ public record GateOtcBankAccount
     /// <summary>
     /// Whether it is the default bank card
     /// </summary>
-    [JsonProperty("is_default")]
+    [JsonProperty("is_default"), JsonConverter(typeof(GateOtcBankValueConverter))]
     public int? IsDefault { get; set; }
 
     /// <summary>Bank id.</summary>
@@ -106,11 +106,11 @@ public record GateOtcBankAccount
     public string IbanMasked { get; set; }
 
     /// <summary>Server-determined same-name flag (1 = yes, 0 = no).</summary>
-    [JsonProperty("is_same_name_account")]
+    [JsonProperty("is_same_name_account"), JsonConverter(typeof(GateOtcBankValueConverter))]
     public int? IsSameNameAccount { get; set; }
 
     /// <summary>Is corporate.</summary>
-    [JsonProperty("is_corporate")]
+    [JsonProperty("is_corporate"), JsonConverter(typeof(GateOtcBankValueConverter))]
     public int? IsCorporate { get; set; }
 
     /// <summary>Compliance status.</summary>
@@ -130,15 +130,15 @@ public record GateOtcBankAccount
     public string SupplementStatus { get; set; }
 
     /// <summary>Server review version. Do not increment locally.</summary>
-    [JsonProperty("review_version"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
+    [JsonProperty("review_version"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public long? ReviewVersion { get; set; }
 
     /// <summary>Submission version.</summary>
-    [JsonProperty("submission_version")]
+    [JsonProperty("submission_version"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? SubmissionVersion { get; set; }
 
     /// <summary>Allowed actions.</summary>
-    [JsonProperty("allowed_actions")]
+    [JsonProperty("allowed_actions", ItemConverterType = typeof(GateOtcBankValueConverter))]
     public List<string> AllowedActions { get; set; }
 
     /// <summary>Binding reason.</summary>
@@ -194,7 +194,7 @@ public record GateOtcBankAccount
     public DateTimeOffset? DeadlineAt { get; set; }
 
     /// <summary>Cooling off remaining seconds.</summary>
-    [JsonProperty("cooling_off_remaining_seconds")]
+    [JsonProperty("cooling_off_remaining_seconds"), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
     public int? CoolingOffRemainingSeconds { get; set; }
 
     /// <summary>Whether bank lifecycle conditions allow orders. Other trading restrictions may still apply.</summary>

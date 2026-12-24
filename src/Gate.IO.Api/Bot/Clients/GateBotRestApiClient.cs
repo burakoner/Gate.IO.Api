@@ -229,7 +229,7 @@ public class GateBotRestApiClient
         {
             DateParseHandling = DateParseHandling.None,
             FloatParseHandling = FloatParseHandling.Decimal,
-            Converters = { new GateBotStringConverter() },
+            Converters = { new GateBotStringConverter(), new GateSensitiveEnvelopeConverter() },
         });
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, bot, endpoint), method,
             ct, true, queryParameters, bodyParameters, CreateHeaders(request), deserializer: serializer).ConfigureAwait(false);
@@ -244,7 +244,7 @@ public class GateBotRestApiClient
             {
                 // RawResponse may already have converted opaque text to DateTime.
                 using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
-                root = serializer.Deserialize<JObject>(reader);
+                root = serializer.Deserialize<JToken>(reader) as JObject;
             }
             if (root?["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
                 return Invalid();

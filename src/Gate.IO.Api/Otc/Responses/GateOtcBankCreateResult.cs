@@ -30,4 +30,12 @@ public record GateOtcBankCreateResult
     /// <summary>Optional root integer timestamp with unspecified unit. Not converted or saved in a data-only snapshot.</summary>
     [JsonIgnore]
     public long? Timestamp { get; internal set; }
+
+    /// <summary>Submission Version.</summary>
+    [JsonProperty("submission_version", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateOtcBankNonNegativeConverter))]
+    public int? SubmissionVersion { get; set; }
+
+    /// <summary>Quota.</summary>
+    [JsonProperty("quota", NullValueHandling = NullValueHandling.Ignore)]
+    public GateOtcBankQuota Quota { get; set; }
 }
