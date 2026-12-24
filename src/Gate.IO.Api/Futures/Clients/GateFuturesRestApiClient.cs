@@ -960,6 +960,7 @@ public class GateFuturesRestApiClient
     // Create trail order
     internal Task<RestCallResult<long>> PlaceTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderRequest request, CancellationToken ct = default)
     {
+        if (request != null) request = request with { };
         GateFuturesStrategyValidation.Trail(request);
         var parameters = new ParameterCollection
         {
@@ -984,6 +985,7 @@ public class GateFuturesRestApiClient
     internal Task<RestCallResult<GateFuturesTrailOrder>> CancelTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderCancelRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
         if (request.OrderId.HasValue && request.ClientOrderId != null)
             throw new ArgumentException("Specify a trail order ID or text, not both", nameof(request));
         if (request.OrderId.HasValue) GateFuturesPriceOrderValidation.OrderId(request.OrderId.Value);
@@ -993,21 +995,35 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("text", request.ClientOrderId);
 
         var endpoint = "{settle}/autoorder/v1/trail/stop".Replace("{settle}", MapConverter.GetString(settle));
-        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct);
+        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct, settle);
     }
 
     // Batch terminate trail orders
     internal Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelTrailOrdersAsync(GateFuturesSettlement settle, GateFuturesTrailOrdersCancelRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
-        GateFuturesPriceOrderValidation.Contract(request.Contract);
-        GateFuturesStrategyValidation.Filter(request.RelatedPosition, nameof(request.RelatedPosition));
+        var filters = request with { };
+        if (filters.Contract == null && filters.RelatedPosition == null)
+            throw new ArgumentException("Specify a trail filter or use CancelAllTrailOrdersAsync.", nameof(request));
+        GateFuturesPriceOrderValidation.Contract(filters.Contract);
+        GateFuturesStrategyValidation.Filter(filters.RelatedPosition, nameof(filters.RelatedPosition));
         var parameters = new ParameterCollection();
-        parameters.AddOptional("contract", request.Contract);
-        parameters.AddOptional("related_position", request.RelatedPosition);
+        parameters.AddOptional("contract", filters.Contract);
+        parameters.AddOptional("related_position", filters.RelatedPosition);
+        return StopTrailOrdersAsync(settle, parameters, ct);
+    }
 
+    internal Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelAllTrailOrdersAsync(GateFuturesSettlement settle, CancellationToken ct)
+    {
+        var parameters = new ParameterCollection();
+        parameters.SetBody(new JObject());
+        return StopTrailOrdersAsync(settle, parameters, ct);
+    }
+
+    private Task<RestCallResult<List<GateFuturesTrailOrder>>> StopTrailOrdersAsync(GateFuturesSettlement settle, ParameterCollection parameters, CancellationToken ct)
+    {
         var endpoint = "{settle}/autoorder/v1/trail/stop_all".Replace("{settle}", MapConverter.GetString(settle));
-        return SendTrailAsync<List<GateFuturesTrailOrder>>(endpoint, HttpMethod.Post, parameters, "orders", ct);
+        return SendTrailAsync<List<GateFuturesTrailOrder>>(endpoint, HttpMethod.Post, parameters, "orders", ct, settle);
     }
 
     // Get trail order list
@@ -1056,6 +1072,7 @@ public class GateFuturesRestApiClient
     internal Task<RestCallResult<GateFuturesTrailOrder>> UpdateTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderUpdateRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
         GateFuturesPriceOrderValidation.OrderId(request.OrderId);
         GateFuturesOrderValidation.Defined(request.PriceType, nameof(request.PriceType));
         var parameters = new ParameterCollection
@@ -1069,10 +1086,11 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("price_offset", request.PriceOffset);
 
         var endpoint = "{settle}/autoorder/v1/trail/update".Replace("{settle}", MapConverter.GetString(settle));
-        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct);
+        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct, settle);
     }
 
-    private async Task<RestCallResult<T>> SendTrailAsync<T>(string endpoint, HttpMethod method, ParameterCollection parameters, string field, CancellationToken ct)
+    private async Task<RestCallResult<T>> SendTrailAsync<T>(string endpoint, HttpMethod method, ParameterCollection parameters,
+        string field, CancellationToken ct, GateFuturesSettlement? confirmSettlement = null)
     {
         var serializer = GateOrderIdentity.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, futures, endpoint), method, ct, true,
@@ -1100,6 +1118,7 @@ public class GateFuturesRestApiClient
             if (field == "order" && (token is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
                 || !GateOrderIdentity.TryRead(row["id"], out long _) || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)))
                 throw new JsonSerializationException();
+            var termsMatch = !confirmSettlement.HasValue || GateFuturesTrailConfirmation.Matches(token, confirmSettlement.Value, parameters);
             serializer.Converters.Add(new GateInstructionAmountConverter { AllowNull = true });
             var data = token.ToObject<T>(serializer);
             if (data is GateFuturesTrailOrder order)
@@ -1111,6 +1130,9 @@ public class GateFuturesRestApiClient
             if (data is List<GateFuturesTrailOrder> orders && orders.Any(x => x?.OrderId is not > 0)
                 || data is List<GateFuturesTrailOrderChange> changes && changes.Any(x => x == null))
                 throw new JsonSerializationException();
+            if (!termsMatch)
+                return new RestCallResult<T>(result.Request, result.Response, data, result.Raw,
+                    new DeserializeError("Trail order terms not confirmed; reconcile before retrying", null));
             return result.As(data);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)

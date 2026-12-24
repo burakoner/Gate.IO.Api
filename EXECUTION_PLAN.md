@@ -2,7 +2,22 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 39, 24 December 2026
+## Current turn — 40, 24 December 2026
+
+**CR-17 closed.** All 17 tracked review findings addressed. The [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) still ends at v4.106.201. Offline checks passed; this is not a live execution or publication sign-off.
+
+- [Trail update](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order): reproduced duplicate IDs redirecting 41 to 42, a duplicate activation changing 50 to immediate activation, and numeric or combined enum flags changing direction or source. Reject ambiguous saved instructions. Keep the default PascalCase format, exact Int64 targets and decimal strings. Preserve explicit zero and omission, and always write numeric source values even with a global string enum writer.
+- [Single stop](https://www.gate.com/docs/developers/apiv4/en/futures/#terminate-trail-order) and [batch stop](https://www.gate.com/docs/developers/apiv4/en/futures/#batch-terminate-trail-orders): a misspelled or overwritten filter could become an unfiltered signed POST. Reject unknown keys and coerced targets or filters. The two filtered overloads now require at least one filter. Only the new explicit all-orders call sends an empty object to the same route. [Migration](README.md#reading-saved-instructions-safely).
+- [Creation](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order): confirmed a bare offset was rounded and an invalid margin choice disappeared. Enforce exact string tokens and mapped margin modes, keeping the explicit 1–3 price source rule.
+- **Release recheck:** replayed the turn 39 failures against a recording handler and reviewed request/response fields, signing, documentation and scope. Verify echoed changes, settlement, batch contract, repeated IDs and position binding. Gate does not directly echo the long/short filter; do not infer it from localized labels. Readable conflicts retain data with failure. Malformed responses return no typed data. No retries or claims of terminal execution.
+
+Verification: 35 of the first 37 tests failed before the fix. All 85 new tests, 1,031 focused tests and 3,708 offline tests passed. Release solution built with zero warnings/errors; checked both target libraries and XML docs in the local package. Examples compiled only. No PublicIntegration, LiveCapture, account calls, publication or push.
+
+### Remaining release work
+
+- No open tracked code review finding. Before publishing, review the consumer migration notes and package version separately. The local build still uses 4.106.144; do not publish that build as a new release.
+
+## Development turn 39, 24 December 2026
 
 **NO-GO.** CR-12 closed. All 16 previous findings addressed; the review identified a new release blocker, CR-17. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201. Package version stays 4.106.144.
 
@@ -16,10 +31,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - **39 / TradFi:** [Active orders](https://www.gate.com/docs/developers/apiv4/en/cfd/#query-active-order-list) and [positions](https://www.gate.com/docs/developers/apiv4/en/cfd/#query-active-position-list) could return `"1,00"` as 100 and `"1e-60"` as zero. Fixed both REST paths in this turn. Require an actual list, validate supplied IDs, and read TP/SL and order price as exact strings. Position levels are not guaranteed by the schema. Missing levels never authorize a clear.
 
 Verification: 28 of the initial 33 protection tests and all eight initial active-price tests failed before their fixes. All 68 new cases, 375 focused tests and 3,623 offline tests passed. Release build clean. Examples compiled only. No exchange calls, PublicIntegration, LiveCapture, publication or push.
-
-### Remaining release work
-
-- Turn 40 — **CR-17 (high): saved Futures trail updates.** Duplicate `OrderId` sent 42 instead of 41; repeated `ActivationPrice` sent `"0"` instead of `"50"` (immediate activation). A misnamed `activation_price` disappeared; `IsGreaterThanOrEqual:-1` became `is_gte_str:"true"`. Reject ambiguous, unknown and coerced instructions before HTTP. Preserve verified PascalCase snapshots and explicit zero versus omission. Check the related trail cancellation request, add wire and saved-record regressions, and repeat the release review before any release decision.
 
 ## Development turn 38, 24 December 2026
 
@@ -280,7 +291,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 39. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32, 36 and 39 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 43 or before release, whichever comes first.
+- Current catch-up development turn: 40. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32, 36 and 39 are complete. Release findings through CR-17 rechecked in turn 40. Next retrospective after turn 44 or before release, whichever comes first.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

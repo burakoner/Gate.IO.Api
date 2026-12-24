@@ -1067,7 +1067,7 @@ public class GateFuturesRestApiSettleClient
         => _.CancelTrailOrderAsync(Settlement, request, ct);
 
     /// <summary>
-    /// Batch terminate trail orders
+    /// Cancel matching trail orders. At least one filter is required.
     /// </summary>
     /// <param name="contract">Futures contract</param>
     /// <param name="relatedPosition">Associated position, 1-long, 2-short</param>
@@ -1077,13 +1077,17 @@ public class GateFuturesRestApiSettleClient
         => _.CancelTrailOrdersAsync(Settlement, new GateFuturesTrailOrdersCancelRequest { Contract = contract, RelatedPosition = relatedPosition }, ct);
 
     /// <summary>
-    /// Batch terminate trail orders
+    /// Cancel matching trail orders. At least one filter is required.
     /// </summary>
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelTrailOrdersAsync(GateFuturesTrailOrdersCancelRequest request, CancellationToken ct = default)
         => _.CancelTrailOrdersAsync(Settlement, request, ct);
+
+    /// <summary>Request cancellation of all trail orders for this settlement, without any filters.</summary>
+    public Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelAllTrailOrdersAsync(CancellationToken ct = default)
+        => _.CancelAllTrailOrdersAsync(Settlement, ct);
 
     /// <summary>
     /// Get trail order list

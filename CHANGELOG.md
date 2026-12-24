@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 40, CR-17)
+  - [Futures trail migration](README.md#reading-saved-instructions-safely): reject ambiguous saved [updates](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order) and [cancellations](https://www.gate.com/docs/developers/apiv4/en/futures/#terminate-trail-order). Validate saved [creation](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order) offsets and margin selections.
+  - **Behavior change:** [batch termination](https://www.gate.com/docs/developers/apiv4/en/futures/#batch-terminate-trail-orders) requires a filter on both existing overloads. Use `CancelAllTrailOrdersAsync()` only for an intentional unfiltered cancellation. Check returned terms, settlement and cancellation scope before confirming writes.
+  - Release build clean; 3,708 offline tests passed. No package version change or publication.
+
 - Unreleased - 24 December 2026 (development turn 39, CR-12 and review of turns 37–39)
   - [TradFi migration](README.md#tradfi-cfd-migration): existing update signatures now require explicit TP and SL decisions. Use positive prices or the new independent clear flags. Verify and migrate saved fractional prices to decimal strings.
   - Check the order ID and all three prices on update. Require an empty position acknowledgement. Reject ambiguous active lists and lossy protection prices. Reconcile uncertain writes before retrying.

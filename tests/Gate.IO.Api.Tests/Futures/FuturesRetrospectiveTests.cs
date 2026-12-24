@@ -66,7 +66,7 @@ public class FuturesRetrospectiveTests
         var api = client.Futures.USD1;
         await Failed(api.CancelAllAsync(5));
         await Failed(api.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()));
-        await Failed(api.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest()));
+        await Failed(api.CancelAllTrailOrdersAsync());
         await Failed(api.GetTrailOrderChangeLogAsync(new GateFuturesTrailOrderChangeLogQueryRequest { OrderId = 117 }));
         await Failed(api.GetChaseOrdersAsync(new GateFuturesChaseOrderQueryRequest()));
         await Failed(api.CancelChaseOrdersAsync(new GateFuturesChaseOrdersCancelRequest()));
@@ -82,7 +82,7 @@ public class FuturesRetrospectiveTests
         using var client = Client(handler);
         var api = client.Futures.USD1;
         await Ok(api.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()));
-        await Ok(api.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest()));
+        await Ok(api.CancelAllTrailOrdersAsync());
         await Ok(api.GetTrailOrderChangeLogAsync(new GateFuturesTrailOrderChangeLogQueryRequest { OrderId = 117 }));
         await Ok(api.GetChaseOrdersAsync(new GateFuturesChaseOrderQueryRequest()));
         await Ok(api.CancelChaseOrdersAsync(new GateFuturesChaseOrdersCancelRequest()));

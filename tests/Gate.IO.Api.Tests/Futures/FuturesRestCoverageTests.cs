@@ -84,7 +84,7 @@ public class FuturesRestCoverageTests
         new("bbo", "POST", "bbo_orders", true, F("order"), a => Ok(a.PlaceBboOrderAsync(new GateFuturesBboOrderRequest { Contract = "BTC_USDT", Size = -2, Direction = GateFuturesBboDirection.Buy, Level = 20 }))),
         new("trail-create", "POST", "autoorder/v1/trail/create", true, "{\"code\":0,\"data\":{\"id\":\"117\"},\"message\":\"ok\"}", a => Ok(a.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USDT", Amount = 1.25m, PriceType = GateFuturesTrailPriceType.Mark }))),
         new("trail-stop", "POST", "autoorder/v1/trail/stop", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.CancelTrailOrderAsync(117))),
-        new("trail-stop-all", "POST", "autoorder/v1/trail/stop_all", true, "{\"code\":0,\"data\":{\"orders\":[]}}", a => Ok(a.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest()))),
+        new("trail-stop-all", "POST", "autoorder/v1/trail/stop_all", true, "{\"code\":0,\"data\":{\"orders\":[]}}", a => Ok(a.CancelAllTrailOrdersAsync())),
         new("trail-list", "GET", "autoorder/v1/trail/list", true, "{\"code\":0,\"data\":{\"orders\":[]}}", a => Ok(a.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()))),
         new("trail-detail", "GET", "autoorder/v1/trail/detail", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.GetTrailOrderAsync(117))),
         new("trail-update", "POST", "autoorder/v1/trail/update", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117, IsGreaterThanOrEqual = false }))),

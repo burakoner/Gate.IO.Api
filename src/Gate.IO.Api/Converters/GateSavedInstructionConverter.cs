@@ -33,6 +33,11 @@ internal sealed class GateSavedInstructionConverter : JsonConverter
                 if (property == null || property.Ignored || !property.Writable)
                     throw new JsonSerializationException("Expected exact Gate instruction field names");
 
+                if ((type == typeof(GateFuturesTrailOrderUpdateRequest) || type == typeof(GateFuturesTrailOrderCancelRequest))
+                    && property.UnderlyingName == "OrderId" && field.Value.Type != JTokenType.Null
+                    && !GateOrderIdentity.TryRead(field.Value, out long _))
+                    throw new JsonSerializationException("Expected a positive trail order ID");
+
                 // An empty object cancels protection. No nonempty input may collapse to it.
                 if (type == typeof(GateSpotOrderTpsl)
                     && (field.Value.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)field.Value)))

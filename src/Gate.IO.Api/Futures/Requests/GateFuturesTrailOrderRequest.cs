@@ -9,7 +9,7 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Contract.
     /// </summary>
-    [JsonProperty("contract", Required = Required.Always)]
+    [JsonProperty("contract", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Contract { get; set; }
 
     /// <summary>
@@ -39,7 +39,7 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Price Offset.
     /// </summary>
-    [JsonProperty("price_offset", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("price_offset", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string PriceOffset { get; set; }
 
     /// <summary>
@@ -57,18 +57,18 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Client Order ID.
     /// </summary>
-    [JsonProperty("text", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("text", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string ClientOrderId { get; set; }
 
     /// <summary>
     /// Gets or sets the Position Margin Mode.
     /// </summary>
-    [JsonProperty("pos_margin_mode", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("pos_margin_mode", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateExactEnumConverter<GateFuturesPositionMarginMode>))]
     public GateFuturesPositionMarginMode? PositionMarginMode { get; set; }
 
     /// <summary>
     /// Gets or sets the Position Mode.
     /// </summary>
-    [JsonProperty("position_mode", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("position_mode", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string PositionMode { get; set; }
 }

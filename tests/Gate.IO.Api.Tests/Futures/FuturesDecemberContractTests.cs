@@ -140,7 +140,7 @@ public class FuturesDecemberContractTests
         Assert.False(list.Success);
         Assert.Null(list.Data);
         if (body.Contains("denied")) Assert.Equal(500, list.Error!.Code);
-        Assert.False((await api.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest())).Success);
+        Assert.False((await api.CancelAllTrailOrdersAsync()).Success);
         Assert.False((await api.GetTrailOrderChangeLogAsync(new GateFuturesTrailOrderChangeLogQueryRequest { OrderId = 123 })).Success);
         Assert.False((await api.CancelTrailOrderAsync(123)).Success);
         Assert.False((await api.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 123 })).Success);

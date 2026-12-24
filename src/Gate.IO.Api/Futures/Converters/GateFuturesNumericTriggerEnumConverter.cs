@@ -48,3 +48,17 @@ public class GateFuturesNumericTriggerEnumConverter : JsonConverter
         writer.WriteValue(Convert.ToInt32(value, CultureInfo.InvariantCulture));
     }
 }
+
+// Update accepts the no-change value zero; creation explicitly forbids it.
+internal sealed class GateFuturesTrailUpdatePriceTypeConverter : GateFuturesNumericTriggerEnumConverter
+{
+    public override bool CanConvert(Type type) => type == typeof(GateFuturesTrailPriceType?);
+
+    public override object ReadJson(JsonReader reader, Type type, object value, JsonSerializer serializer)
+    {
+        if (reader.TokenType == JsonToken.Null) return null;
+        if (GateStrictValueConverter.TryReadInteger(reader, out var source) && source is >= 0 and <= 3)
+            return (GateFuturesTrailPriceType)source;
+        throw new JsonSerializationException("Expected an integer trail update price source from 0 to 3");
+    }
+}
