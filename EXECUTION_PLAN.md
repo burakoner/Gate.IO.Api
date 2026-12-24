@@ -2,7 +2,19 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 40, 24 December 2026
+## Current turn — 41, 24 December 2026
+
+**Package target: 4.106.201 (local, not published).** The latest [published package](https://www.nuget.org/packages/Gate.IO.Api/4.106.144) and repository tag are 4.106.144. Recounted 42 entries through [Gate v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog). Keep the project's upstream numbering convention across version, file, assembly and package metadata. This is **not a binary-compatible patch**.
+
+- Compared the actual NuGet 4.106.144 binaries against both target frameworks with SDK package validation, including parameter names. The baseline check fails with 41 diagnostics per target: five changed property types and four compiler-generated member differences on each of nine Bot/OTC records with new base types. No suppression added. No wrapper logic changed in this turn.
+- Reproduced missing methods for nine record copies and two representative property reads in consumers compiled against the previous package. The same eleven probes passed on both targets after recompiling against 4.106.201. [Migration instructions](README.md#migrating-from-4106144-to-4106201) identify all affected types, obsolete calls, saved-request changes and write precautions.
+- Release build clean; 3,708 offline tests passed. Compiled all twelve README C# blocks against both targets without running the examples. Checked local documentation anchors and package contents. No calls to the exchange, publication, remote push or tag.
+
+### Remaining release work
+
+- No open tracked CR. Publication is a separate decision. Require coordinated rebuilds and verify persisted requests before enabling writes. Do not deploy as a DLL-only replacement. Review the exact release commit and package provenance before distributing.
+
+## Development turn 40, 24 December 2026
 
 **CR-17 closed.** All 17 tracked review findings addressed. The [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) still ends at v4.106.201. Offline checks passed; this is not a live execution or publication sign-off.
 
@@ -12,10 +24,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - **Release recheck:** replayed the turn 39 failures against a recording handler and reviewed request/response fields, signing, documentation and scope. Verify echoed changes, settlement, batch contract, repeated IDs and position binding. Gate does not directly echo the long/short filter; do not infer it from localized labels. Readable conflicts retain data with failure. Malformed responses return no typed data. No retries or claims of terminal execution.
 
 Verification: 35 of the first 37 tests failed before the fix. All 85 new tests, 1,031 focused tests and 3,708 offline tests passed. Release solution built with zero warnings/errors; checked both target libraries and XML docs in the local package. Examples compiled only. No PublicIntegration, LiveCapture, account calls, publication or push.
-
-### Remaining release work
-
-- No open tracked code review finding. Before publishing, review the consumer migration notes and package version separately. The local build still uses 4.106.144; do not publish that build as a new release.
 
 ## Development turn 39, 24 December 2026
 
@@ -291,7 +299,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 40. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32, 36 and 39 are complete. Release findings through CR-17 rechecked in turn 40. Next retrospective after turn 44 or before release, whichever comes first.
+- Current catch-up development turn: 41. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32, 36 and 39 are complete. Release findings through CR-17 rechecked in turn 40. Package migration reviewed in turn 41. Next retrospective after turn 44 or before release, whichever comes first.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

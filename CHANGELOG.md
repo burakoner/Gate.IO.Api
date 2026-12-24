@@ -1,108 +1,125 @@
 ## Change Log & Release Notes
 
-- Unreleased - 24 December 2026 (development turn 40, CR-17)
+### 4.106.201 — 24 December 2026
+
+**Breaking changes since [4.106.144](https://www.nuget.org/packages/Gate.IO.Api/4.106.144).** [Rebuild all consumers and review the migration steps](README.md#migrating-from-4106144-to-4106201). The version tracks the [Gate API changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog); it does not imply a binary-compatible patch.
+
+- Options notional limits are now `decimal`; three Bot portfolio counters are `long?`. Recompile code using Bot and OTC records, including `with` expressions.
+- Review saved requests, Spot account/type and batch references, TradFi TP/SL choices and Futures trigger settings before replaying instructions. For intentional unfiltered trail cancellation use `CancelAllTrailOrdersAsync()`.
+- Alpha quote and placement calls now stop locally. Earn auto-invest minimum queries require an explicit asset type. Reconcile uncertain writes before retrying.
+- Added Stock Options, Launch, stock dual investment, Bot portfolios, CrossEx prediction markets, OTC bank review and Spot/Futures RPI support. See the [module guide](README.md#api-changes-by-module) for other changes.
+
+#### December development history
+
+The following entries describe individual checkpoints, not separate package releases. The summary above supersedes interim version, test and blocker reports. All 17 tracked review findings were addressed by turn 40.
+
+- 24 December 2026 (development turn 40, CR-17)
   - [Futures trail migration](README.md#reading-saved-instructions-safely): reject ambiguous saved [updates](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order) and [cancellations](https://www.gate.com/docs/developers/apiv4/en/futures/#terminate-trail-order). Validate saved [creation](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order) offsets and margin selections.
   - **Behavior change:** [batch termination](https://www.gate.com/docs/developers/apiv4/en/futures/#batch-terminate-trail-orders) requires a filter on both existing overloads. Use `CancelAllTrailOrdersAsync()` only for an intentional unfiltered cancellation. Check returned terms, settlement and cancellation scope before confirming writes.
   - Release build clean; 3,708 offline tests passed. No package version change or publication.
 
-- Unreleased - 24 December 2026 (development turn 39, CR-12 and review of turns 37–39)
+- 24 December 2026 (development turn 39, CR-12 and review of turns 37–39)
   - [TradFi migration](README.md#tradfi-cfd-migration): existing update signatures now require explicit TP and SL decisions. Use positive prices or the new independent clear flags. Verify and migrate saved fractional prices to decimal strings.
   - Check the order ID and all three prices on update. Require an empty position acknowledgement. Reject ambiguous active lists and lossy protection prices. Reconcile uncertain writes before retrying.
   - Release build clean; 3,623 offline tests passed. No version change. [Release blocked by CR-17](EXECUTION_PLAN.md#remaining-release-work): unsafe saved Futures trail updates.
 
-- Unreleased - 24 December 2026 (development turn 38, CR-07)
+- 24 December 2026 (development turn 38, CR-07)
   - [Spot acknowledgements](README.md#spot-placement-acknowledgements): compare echoed amounts and limit prices. Reject lossy financial fields in placement, single detail, single cancellation and amendment responses.
   - [Futures trail migration](README.md#reading-saved-instructions-safely): save quantities and activation prices as strings. Verify and migrate old floating JSON numbers. REST trail amounts and prices must be exact decimal strings.
   - Release build clean; 3,555 offline tests passed. No public signature or version changes. [TradFi protection remains open](EXECUTION_PLAN.md#remaining-release-work).
 
-- Unreleased - 24 December 2026 (development turn 37, CR-16)
+- 24 December 2026 (development turn 37, CR-16)
   - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify echoed time-in-force, STP, funding, RPI and processing choices on single and batch placements. Reject malformed choices without returning coerced data. Reconcile valid but conflicting results before retrying.
   - Release build clean; 3,503 offline tests passed. No public signature or version changes. [Two findings remain](EXECUTION_PLAN.md#remaining-release-work): amount precision and matching, and TradFi protection.
 
-- Unreleased - 24 December 2026 (development turn 36, CR-15 and review of turns 33–36)
+- 24 December 2026 (development turn 36, CR-15 and review of turns 33–36)
   - [Fixed Term](README.md#fixed-term-acknowledgements-and-recovery): all six calls require explicit Gate code zero. Subscription requires a positive order ID; an ID on failure is for reconciliation only. Early redemption requires an explicit empty data object. Never automatically retry unconfirmed writes.
   - Invalid requests fail before HTTP. Validate actual lists, required fields, order/product ID filters, exact decimal strings and Unix seconds on REST responses. No public signature or package version changes.
   - Release build clean; 3,441 offline tests passed. [Three findings remain](EXECUTION_PLAN.md#remaining-release-work), including [Spot response risks](README.md#spot-placement-acknowledgements) on both placement routes.
 
-- Unreleased - 24 December 2026 (development turn 35, CR-06)
+- 24 December 2026 (development turn 35, CR-06)
   - [History timestamps](README.md#history-timestamps): nine Stock Options, Earn and Launch queries now send the correct UTC instant for Local inputs. Unspecified means UTC. The client compares the rounded seconds sent and rejects reversed ranges before HTTP. Remove manual offset workarounds.
   - Saving Stock Options, Stock Dual and Launch response timestamps no longer shifts untagged UTC values by the machine offset. No public signature or version changes.
   - Release build clean; 3,340 offline tests passed. [Three findings remain](EXECUTION_PLAN.md#remaining-release-work), including CR-15: Fixed Term can report success for a business error, including on subscription and early redemption.
 
-- Unreleased - 24 December 2026 (development turn 34, CR-14)
+- 24 December 2026 (development turn 34, CR-14)
   - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify positive order IDs, submitted references and returned order details, including sparse ACK responses. Duplicate client references in a batch now fail before HTTP.
   - Inspect each batch item's `Succeeded` and error fields. A verified response can contain rejected orders. On a mismatch, use returned data only for reconciliation. Malformed results return no typed data. Never automatically retry an unconfirmed placement.
   - Release build clean; 3,280 offline tests passed. No public signature or package version changes. [Three release findings remain](EXECUTION_PLAN.md#remaining-release-work).
 
-- Unreleased - 24 December 2026 (development turn 33, CR-13)
+- 24 December 2026 (development turn 33, CR-13)
   - [Single and batch Spot placement](README.md#spot-order-placement): require an explicit account, type, side and positive amount. Require a positive limit price, validate TP/SL prices and trigger direction, and reject price or protection on market orders. A rejected batch sends no orders.
   - [Saved Spot orders](README.md#reading-saved-instructions-safely): use exact Gate choice strings. Numeric enum values, unknown or mis-cased choices and non-string identifiers no longer load. No public signature change.
   - Release build clean; 3,201 offline tests passed. [Four release findings remain](EXECUTION_PLAN.md#remaining-release-work), including CR-14 on Spot placement acknowledgements. Do not automatically retry an uncertain order.
 
-- Unreleased - 24 December 2026 (development turn 32, CR-08 to CR-10 and review of turns 29–32)
+- 24 December 2026 (development turn 32, CR-08 to CR-10 and review of turns 29–32)
   - [REST response checks](README.md#validating-rest-responses): reject ambiguous responses, missing Stock ledger or execution lists and conflicting financing or option acknowledgements. Unverified OTC bank and option detail reads return no typed data.
   - [Saved instruction migration](README.md#reading-saved-instructions-safely): use decimal strings for Spot order amounts and real booleans for Spot financing and Futures flags. Previously coerced records now fail. Spot batch amendments also reject malformed or contradictory item success.
   - Release build clean; 3,159 offline tests passed. No public signature or version change. [Four release findings remain](EXECUTION_PLAN.md#remaining-release-work), including a new Spot preflight issue.
 
-- Unreleased - 24 December 2026 (development turn 31, CR-04 and CR-11)
+- 24 December 2026 (development turn 31, CR-04 and CR-11)
   - [Order identity checks](README.md#checking-order-identity) cover Spot (including batch amendments), standard and trailing Futures, regular and prediction CrossEx, Stock executions and TradFi. Failed writes can include reconciliation data; do not retry automatically.
   - Use a numeric target when replacing Futures client text and a single target for trail cancellation. TradFi submissions require a positive queue task ID. No public signature or version changes.
   - Release build clean; 3,082 offline tests passed. [Six findings remain](EXECUTION_PLAN.md#remaining-release-work).
 
-- Unreleased - 24 December 2026 (development turn 30, CR-03 and CR-05)
+- 24 December 2026 (development turn 30, CR-03 and CR-05)
   - [P2P chat pre-upload](https://www.gate.com/docs/developers/apiv4/en/p2p/#pre-upload-chat-file) returns only the checked HTTPS destination and opaque form values. Reject conflicting fields; keep signed payloads out of server and parsing errors.
   - [OTC order recovery](README.md#otc-fiat-order-creation): require exact merchant confirmation and verify the requested identity in both detail APIs. A failed creation can carry the returned order ID for reconciliation. Never assume it is safe to resubmit.
   - Release build clean; 3,022 offline tests passed. No public signature or version change. [Eight findings remain](EXECUTION_PLAN.md#remaining-release-work).
 
-- Unreleased - 24 December 2026 (development turn 29, CR-01 and CR-02)
+- 24 December 2026 (development turn 29, CR-01 and CR-02)
   - Reject duplicate and unrecognized saved instruction fields across the reviewed Bot, CrossEx, Futures and Spot requests. Preserve valid CrossEx aliases and the precision of saved Futures trail quantities.
   - [Spot migration](README.md#reading-saved-instructions-safely): malformed protection settings no longer become cancellations. Valid saved amendment IDs are now restored. Check old targets before reuse and quote amendment amounts and prices. Additional fields in order responses remain supported.
   - No public signature or package version changes. Release build clean; 2,964 offline tests passed. [Ten release findings remain](EXECUTION_PLAN.md#remaining-release-work).
 
-- Unreleased - 24 December 2026 (development turn 28, Stock and catch-up review)
+- 24 December 2026 (development turn 28, Stock and catch-up review)
   - Reconciled the five [v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog) endpoints with [Stock](https://www.gate.com/docs/developers/apiv4/en/stock/). Added overnight status and unknown status/permission handling without losing open orders. Require exact decimal strings, actual lists and an unambiguous placement ID.
   - [Stock callers](README.md#stock-trading): check the 30-character client ID limit, whitespace rules, market price rejection and stricter query filters. Existing public signatures are unchanged.
   - Fixed reading saved Int32 and Int64 JSON integer tokens in Earn, Launch and Stock Options. Release build clean; 2,915 offline tests passed. [Execution plan](EXECUTION_PLAN.md): all 42 published entries after 144 through 201 addressed, with verification limits. No package version change.
 
-- Unreleased - 24 December 2026 (development turn 27, Stock Options and review)
+- 24 December 2026 (development turn 27, Stock Options and review)
   - Completed the remaining [v4.106.182](https://www.gate.com/docs/developers/apiv4/en/#changelog) group with 15 [Stock Options endpoints](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md). See [usage and safety](README.md#stock-options) for explicit closing instructions, absolute order quantities, filtered vs all-order cancellation and reconciliation of mismatched IDs.
   - Reviewed Earn and Launch acknowledgements: reject conflicting placement states, ambiguous redemption previews, extra JSON documents and contradictory Launch confirmations. No automatic retries.
   - Release build clean; 2,854 offline tests passed including 85 Stock Options tests. No live account activity or package version change. [Execution plan](EXECUTION_PLAN.md): v4.106.201 ordinary Stock remains.
 
-- Unreleased - 24 December 2026 (development turn 26, Launch)
+- 24 December 2026 (development turn 26, Launch)
   - Added the 15 [v4.106.163](https://www.gate.com/docs/developers/apiv4/en/#changelog) LaunchPool, HODLer Airdrop and CandyDrop routes using [Gate's SDK reference](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md). See the [execution plan](EXECUTION_PLAN.md) for the reference version and website verification limit.
   - [Usage](README.md#launchpool-hodler-airdrop-and-candydrop): public lists stay unsigned by default. HODLer and CandyDrop lists accept explicit signing. No implicit staking, redemption, registration or retry. Pending amounts are distinct from zero and ambiguous confirmations fail.
   - Release build clean; 2,767 offline tests passed including 67 Launch tests. No live operations or package version change. Stock Options remains.
 
-- Unreleased - 24 December 2026 (development turn 25, Earn stock dual investment)
+- 24 December 2026 (development turn 25, Earn stock dual investment)
   - Reconciled [v4.106.150](https://www.gate.com/docs/developers/apiv4/en/#changelog) with the [current Earn endpoints](https://www.gate.com/docs/developers/apiv4/en/earn/). Added eight stock dual routes and verified the existing crypto plan direction and price mapping.
   - [Usage](README.md#earn-stock-dual-investment): stock funding flags are opt-in, redemption needs the matching preview token and reinvestment requires an explicit order and decision. Canceled or unverified subscriptions are not successful placements. No automatic retry.
   - Release build clean. All 2,700 offline tests passed, including 75 Earn-filtered tests. No live operations or package version change. [Two indexed entries remain](EXECUTION_PLAN.md).
 
-- Unreleased - 24 December 2026 (development turn 24, OTC bank applications and retrospective)
+- 24 December 2026 (development turn 24, OTC bank applications and retrospective)
   - Addressed [v4.106.199](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate OTC](https://www.gate.com/docs/developers/apiv4/en/otc/). Added requirements, detail, pending summary, compliance submission and rejected-application resubmission. Updated bank creation, checklist and personal/enterprise JSON and multipart submissions.
   - [Usage and compatibility](README.md#otc-bank-applications-and-review): use full unmasked account numbers for creation and changes, send explicit consent only when required, keep idempotency keys and review versions, distinguish omitted categories from clearing them. Check structured business errors even on HTTP 200, including delete/default. Bank request metadata omits query values and bodies.
   - Retrospective: reject duplicate JSON fields on the affected OTC, Bot and CrossEx acknowledgement paths. Release build clean; 2,643 offline tests passed including 455 OTC. No live operations, package version change or publication. [Three indexed entries remain](EXECUTION_PLAN.md).
 
-- Unreleased - 24 December 2026 (development turn 23, Bot API)
+- 24 December 2026 (development turn 23, Bot API)
   - Reconciled [v4.106.167](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate Bot endpoints](https://www.gate.com/docs/developers/apiv4/en/bot/). Added smart positions, futures combos, explicit exit rules, recommendation exclusions, portfolio configuration, member positions and settlement progress.
   - Check business errors even on HTTP 200. Failed writes can carry a real identity and recovery instructions. Never treat acceptance as execution or settlement.
   - [Migration](README.md#bot-strategies-and-recovery): widen three portfolio counters to nullable Int64, rebuild saved creation/stop requests and specify a price basis with fixed contract Martingale stops.
   - Release build clean. All 2,571 offline tests passed, including 46 Bot tests. No live requests, publication or package version change.
 
-- Unreleased - 24 December 2026 (development turn 22, CrossEx)
+- 24 December 2026 (development turn 22, CrossEx)
   - Addressed Gate entries 152, 157, 175, 186, 194 and 197. Added public opening capacity, signed securities positions and eleven signed prediction market and fund routes. See [migration notes](README.md#crossex-securities-capacity-and-prediction-markets) and [remaining work](EXECUTION_PLAN.md).
   - Added stock/ETF and Aster support, full symbol tags, rebase and exact history filters, position risk tiers and margin data, FX and valuation prices, transfer status, decimal-string fees and USDC prediction funding. Amendments require a positive change. Incomplete REST order snapshots and unsupported transfer routes fail explicitly.
   - Release solution built with no warnings or errors. All 2,528 offline tests passed, including 636 CrossEx tests. No live exchange requests or package version change.
 
-- Unreleased - 24 December 2026 (development turn 21, partial catch-up after v4.106.144)
-  - See [Gate's release index](https://www.gate.com/docs/developers/apiv4/en/#changelog), [endpoint evidence and remaining work](EXECUTION_PLAN.md) and [migration notes](README.md#december-2026-migration-unreleased). The package version has not changed.
+- 24 December 2026 (development turn 21, partial catch-up after v4.106.144)
+  - See [Gate's release index](https://www.gate.com/docs/developers/apiv4/en/#changelog), [endpoint evidence and remaining work](EXECUTION_PLAN.md) and [migration notes](README.md#migrating-from-4106144-to-4106201). The package version has not changed.
   - Corrected Futures trigger amendments, 205 handling, required trail price source and seven nested business results. Added Spot and Futures RPI depth and opt-in orders, trade microseconds, batch and dividend metadata. Added Spot Earn redemption and security identifiers. Updated order validations and TP/SL semantics.
   - Both Options notional limits now use decimal. Automatic investment requires explicit asset type. Legacy Earn and retired Alpha write signatures are obsolete and stop before HTTP. Added fixed-term filters, Stock financing, deals and ledger, Flash Swap V1 pairs and P2P pre-upload.
   - Corrected OTC lists and added merchant references, VA, order creation data, scaled stablecoin detail and filtered bank lifecycle data. Added TradFi log lookup, strict nested amendment response, partial close checks and exact lending rates. No implicit account changes, order retries or uploads.
   - Offline verification: Release solution built with zero errors or warnings. All 2,494 offline tests passed, excluding public integration and live capture. CrossEx, Bot, remaining bank flows, stock dual, Launch and Stock Options remain open.
 
-- Unreleased - 02 October 2026 (development turn 20; closing review and bounded release-evidence checks)
+### 4.106.144 — October 2026
+
+[Published package](https://www.nuget.org/packages/Gate.IO.Api/4.106.144). The following October development checkpoints predate the final version bump.
+
+- 02 October 2026 (development turn 20; closing review and bounded release-evidence checks)
   - Completed the turns 17-20 code/test/docs/plan review and rechecked relevant turn 16 OTC consumers. Fixed four findings: required order-acknowledgement text, date-looking raw action/quote strings, payload-bearing parser diagnostics and the published isolated-margin minimum. Request text remains optional; response text is required/non-null but may be empty. Shared action DTOs now reject incomplete saved/REST/WebSocket payloads without fabricating values; current shared payload schemas and valid existing fixtures were checked, not a full stream audit.
   - Reused the local margin-mode HTTP reader for order creation, transfers and quotes, with a saved reader scoped to three response models. Both RawResponse modes preserve opaque strings, HTTP status/request/raw metadata and original server/transport errors. CrossEx and announcement syntax/contract parser errors have no attached response payload; explicit Raw remains caller-visible and should not be logged wholesale. Existing wire bodies, signing, global serializers and accessor types remain unchanged.
   - Isolated-margin updates now reject zero and absolute amounts below 0.01 before HTTP in both overloads and saved-request calls. Signs, boundary values, decimal precision and extra places are not rounded or rewritten; truncation/eligibility/funds remain server-side. Corrected earlier permissive test assumptions and README migration guidance. No automatic lookup, cancellation, close, account update, retry, polling or upload.
@@ -112,7 +129,7 @@
   - Sources: https://www.gate.com/docs/developers/apiv4/en/otc/ (reviewed supplement/payment and shared acknowledgement contracts); https://github.com/gate/gateapi-csharp/blob/44299691284ddace333b9c259c88b1d3f34336bf/openapi.yaml (complete CrossEx and five announcement schemas); https://github.com/gate/gateapi-csharp/commit/96fc1ed919c54193325b2dfd03125aa0d7a3d163 (entire 129 diff)
   - Sources: https://www.gate.com/docs/developers/apiv4/en/#changelog and https://www.gate.com/docs/developers/apiv4/zh_CN/#changelog; pinned six-SDK evidence and per-number limits are recorded in EXECUTION_PLAN.md.
 
-- Unreleased - 02 October 2026 (development turn 19; adjacent CrossEx margin-mode scope reconciled)
+- 02 October 2026 (development turn 19; adjacent CrossEx margin-mode scope reconciled)
   - Added the full current signed GET/POST /crossex/positions/margin_mode contracts with DTO/convenience overloads. GET requires one unchanged futures symbol, not an all-symbol request; no undocumented Hyperliquid-only GET restriction. POST requires one Hyperliquid futures symbol and explicit CROSS/ISOLATED mode, with no zero/default instruction and no position-side/account-mode/leverage additions.
   - Added strict required saved query/request fields, mapped mode strings and complete required response fields. Raw unfamiliar modes remain strings, never inferred as CROSS or copied from the input. Missing/null/blank/wrong-type success values fail; saved and RawResponse JSON preserve date-looking strings. Extended the existing scoped enum codec only for the new mode; existing identifiers, isolated-margin methods, authentication transport and WebSocket behavior remain unchanged.
   - HTTP 202 is acceptance only. Open orders/positions and symbol eligibility prevent updates server-side; no automatic close/cancel/query/account update/margin adjustment/retry/poll. Same-mode/unsupported-mode labels stay errors in Error.Data, with HTTP/raw/diagnostic metadata retained. Documented GET/POST rates are 200/100 per 10 seconds; no automatic limiter introduced.
@@ -122,7 +139,7 @@
   - Source: https://github.com/gate/gateapi-csharp/blob/44299691284ddace333b9c259c88b1d3f34336bf/openapi.yaml (path, examples, required fields and exact request enum)
   - Source: https://www.gate.com/docs/developers/apiv4/en/#api-signature-string-generation (unencoded query and exact-body signature rules)
 
-- Unreleased - 02 October 2026 (development turn 18; v4.106.142/144 verified announcement scope reconciled)
+- 02 October 2026 (development turn 18; v4.106.142/144 verified announcement scope reconciled)
   - Added the public JSON POST /ann/list_article through GateRestApiClient.Announcements.GetArticlesAsync, with DTO/convenience overloads and all twelve optional filters. Page/size are strings and independently optional; a required empty JSON body is sent when omitted. No defaults, authentication headers, endpoint-specific size/rate caps or stream-language restriction are invented. Category level and integer 0/1 flag domains are checked before HTTP.
   - Added all current envelope/page/article/language response fields, preserving Code/Message/Version and total count. Article/author/category IDs are exact long numeric tokens; time strings and unknown category/source/pinned-status/language values stay raw. Strict required/container/scalar checks reject missing/null/coercible/overflow data while allowing empty arrays. Saved wire JSON and both RawResponse modes preserve date-looking strings without changing shared or WebSocket serialization.
   - The official schema does not specify a successful business-code value. Success reports HTTP/JSON validity only; raw Code is retained without a zero-success assumption. The user has no separately verified mapping; documented this evidence limitation. The website endpoint page was not independently accessible and its Markdown download returned 403; the whole operation and five schemas were read from the website-linked official C# SDK at a pinned v4.106.144 head. Undocumented 145/146 and missing release numbers remain unresolved.
@@ -131,7 +148,7 @@
   - Source: https://github.com/gate/gateapi-csharp/blob/44299691284ddace333b9c259c88b1d3f34336bf/docs/AnnouncementApi.md (complete public JSON operation)
   - Source: https://github.com/gate/gateapi-csharp/blob/44299691284ddace333b9c259c88b1d3f34336bf/openapi.yaml (/ann/list_article and AnnouncementArticleListRequest/Response/Data, Article and ArticleLanguage schemas)
 
-- Unreleased - 02 October 2026 (development turn 17; v4.106.139 LIGHTER scope reconciled)
+- 02 October 2026 (development turn 17; v4.106.139 LIGHTER scope reconciled)
   - Completed the entire current signed POST /crossex/orders, /crossex/transfers and /crossex/convert/quote contracts, not just LIGHTER enum additions. Appended Lighter=9 / CrossExLighter=10 without renumbering; preserved literal futures symbols, both USDC LIGHTER/SPOT transfer directions and both LIGHTER_USDC/CROSSEX_USDT quote directions. Existing method/accessor types remain, and all current request/response fields are represented.
   - Saved request DTOs now use schema-required snake_case keys, exact decimal strings, strict enum/scalar tokens and omitted nullable options. Migrate PascalCase/numeric-enum/numeric-fraction snapshots. Added defined-enum/required input/conditional quantity-price checks and the supplemental official error-guide rules: positive order quantities, text shorter than 64, margin LONG/SHORT, no market POC/RPI, distinct quote assets and positive quote amounts with at most 16 transmitted decimal places. No rounding, default financial instruction, arbitrary venue maximum or automatic lookup/mode change is added.
   - Required transfer/quote acknowledgement fields and nonblank action identities now fail closed for missing/null/empty HTTP-success objects. All quote money stays exact; ValidMilliseconds remains long and saves as the documented string. No interpretation of the docs' ambiguous validity timestamp/example 5000 as an expiry or duration. Existing string IDs stay strings; no long identifier is migrated. Shared order-action required-ID/string parsing also applies to existing amendment/cancellation/close responses, without claiming their entire endpoints reconciled.
@@ -141,7 +158,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/crossex/ (entire order-creation, transfer and quote endpoints and linked request/response schemas)
   - Source: https://www.gate.com/docs/developers/crossex/ (same LIGHTER scope, authentication, asynchronous acknowledgement/error semantics and static order/convert validation rules)
 
-- Unreleased - 02 October 2026 (development turn 16; v4.106.135 scope reconciled with explicit DateTime compatibility exception)
+- 02 October 2026 (development turn 16; v4.106.135 scope reconciled with explicit DateTime compatibility exception)
   - Completed current personal/enterprise bank supplements and order/paid, including their entire request and acknowledgement contracts. Only BankId is schema-required for supplements; direct files are optional and may mix with unchanged relationship_proof JSON. Added all nine matching local raw-file inputs, real decoded legacy Base64 file parts and exact multi-file byte signing through the existing adapter. Unsafe/empty files, invalid Base64 and duplicate local representations fail before HTTP; no undocumented size cap, new transport, S3 call or automatic checklist/account action.
   - Supplement pre-upload JSON requires plaintext keys/MIME, unlike the unchanged base64 keys for order/paid and the bank/create passthrough. Documented decoded FileKey or identical Fields["key"] without inventing an unpublished JSON category/container shape. All four order/paid keys and gateway aliases remain unchanged; no guessed gateway priority or replacement of required OrderId/PaymentReceiptFileKey. Saved requests use snake_case/strict strings and required identities; local upload metadata is not an extra HTTP field. PascalCase snapshots and invalid Base64 placeholders need migration.
   - Added scoped business/required-envelope validation and payload-free success-parser diagnostics to the three action methods. Fiat creation also reuses the safe reader/error path, fixing raw-mode date-looking messages, parser payload attachment and HTTP-error business-code loss without changing its request contract. Valid nonzero business codes fail independently of HTTP status; status/Raw/error metadata remain, with no retry/polling. Successful notification/material submission proves no bank settlement or review approval; unrelated OTC methods remain outside this scope.
@@ -154,7 +171,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/spot/#cancel-spot-pov-orders, https://www.gate.com/docs/developers/apiv4/en/unified/#get-unified-account-information and https://www.gate.com/docs/developers/apiv4/en/futures/ (bounded retrospective references)
   - Source: https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/Converters/DateTimeConverter.cs (installed legacy DateTime read/write behavior, not a Gate wire-unit specification)
 
-- Unreleased - 02 October 2026 (development turn 15; current bank/create reconciled, v4.106.135 still open)
+- 02 October 2026 (development turn 15; current bank/create reconciled, v4.106.135 still open)
   - Completed signed POST /otc/bank/create against its full current multipart/proof and acknowledgement schemas. Added unchanged DocumentationFileKey/FileType, raw local DocumentationUpload and a real decoded Base64 legacy file part; exactly one proof representation is required. Six required and three optional bank strings remain unchanged; no account-name encoding, ownership lookup, S3 request, automatic follow-up or arbitrary direct-upload size/format rule is inferred. Saved DTOs use current snake_case keys plus explicit local upload metadata; PascalCase snapshots need migration and invalid Base64 placeholders now fail before I/O.
   - Applied the approved GateOtcBankCreateResult.BankId int-to-long source change. Kept the method/Task/RestCallResult shape, raw int review status and flattened result. Code/Message/optional raw long Timestamp are available as JsonIgnore acknowledgement metadata; use GateOtcBankCreateResponse to save the canonical whole envelope. Success requires all required exact integer/string/object fields; HTTP 200 business errors and malformed/missing acknowledgements fail with HTTP metadata retained. Timestamp has no stated unit, so no date conversion is guessed. Submission acceptance is not bank review approval; no retry or polling.
   - Extended the already-owned GateRequest adapter and multipart helper to send a single assembled byte body with its MIME boundary, hashing exactly the transmitted bytes. Corrected the previous incomplete transport assessment: no new HTTP stack or dependency was necessary. Configured HttpClient/proxy/timeout and multipart request-body metadata redaction remain; existing JSON/text and supplementary string transport/signatures are unchanged. Unsafe filename/MIME metadata and empty content fail before I/O. Legacy file metadata deliberately falls back to documentation_file/application/octet-stream; use raw input for actual filename/MIME. A non-Gate custom protected request factory explicitly cannot support this binary path.
@@ -165,7 +182,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/otc/#create-bank-card (entire endpoint, OtcBankCreateMultipartRequest and OtcBankCreateResponse)
   - Source: https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/BaseClient.cs and https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/RestApiClient.cs (installed dependency logger/parser/raw/error paths)
 
-- Unreleased - 02 October 2026 (development turn 14; v4.106.135 pre-upload only, release still open)
+- 02 October 2026 (development turn 14; v4.106.135 pre-upload only, release still open)
   - Added the complete current signed POST /otc/upload/pre_upload contract with DTO/convenience CreatePreUploadAsync overloads. All four exact base64 MIME values and General/Bank/Assessment/Credit scenes are represented; omission preserves the server's general default. Invalid inputs fail before I/O and in saved request JSON. The endpoint only issues temporary S3 credentials: no file bytes, uid query, upload, automatic URL follow, Gate-credential forwarding, refresh, retry or subsequent business action.
   - Retained the full code/message/data/Unix-second timestamp acknowledgement and FileKey/Url/Fields/ExpiresIn. Required root/data fields and all seven case-sensitive string Policy pairs are validated; future string pairs survive unchanged, including date-looking strings in saved JSON and raw-response mode. FileKey is opaque and not decoded. Explicit zero and returned expiry remain intact; the server's current 5400-second policy is not hardcoded as a parser/default/refresh rule. Nonzero business codes fail with HTTP metadata intact, including error-only HTTP 200 bodies.
   - Intra-turn review fixed two failing regressions: saved-JSON automatic date normalization and malformed credential JSON entering the dependency's payload-bearing parser errors. Scoped converters prevent the default successful-response parser from copying secrets into diagnostics/Error.Data; dependency deserialization errors also get generic null-data results. This is not a global logging guarantee: ApiSharp logs raw HTTP-error bodies and opt-in RawResponse captures/logs raw payloads. Recorded that inherited risk for review before closing 135; README warns against retained payload logs and logging credentials/DTOs. Explicit Raw capture is preserved, not silently disabled.
@@ -177,7 +194,7 @@
   - Source: https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/Rest/Request.cs (installed 4.5.1 transport surface)
   - Source: https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/BaseClient.cs and https://github.com/burakoner/ApiSharp/blob/310244c1e66a632f17dece27973fb614aaa9bb7c/ApiSharp/RestApiClient.cs (parser/raw-response/HTTP-error logging paths)
 
-- Unreleased - 02 October 2026 (development turn 13; rechecked earlier 123/127/128/129 scopes)
+- 02 October 2026 (development turn 13; rechecked earlier 123/127/128/129 scopes)
   - Honored the clarified scope: 123/127/128/129 only, not OTC 135, LIGHTER or the remaining catch-up. These groups were handled in e7b103c; rechecking exposed additional Spot POV cancellation response defects in the 127 portion previously completed in turn 1.
   - Both signed POV DELETE methods now reject empty/null successful response bodies; bulk cancellation also rejects null order items while preserving a genuine empty array. Transport/error metadata, endpoint paths, optional currency-pair scope, literal order-ID safety, signatures and public signatures remain unchanged. An acknowledged cancellation is still not proof of a terminal order status; no retry or polling is added.
   - Reused existing exact primitive codecs for the shared GateSpotPovOrder model's three decimal amounts/prices and five Int64 millisecond fields. Reject precision loss, underflow, invalid zero/null substitutions and fractional/boolean/overflowing timestamps; retain decimal/long/nullable accessor types and legitimate optional omission/null/zero. Saved amount/price JSON now writes documented numeric strings. This also affects POV list/create/detail parsing through the shared model, but does not add missing-body guards to those other methods or change their requests. No generic converter or new required-field rule is introduced.
@@ -190,7 +207,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/unified/#get-unified-account-information
   - Source: https://github.com/gate/gateapi-csharp/commit/96fc1ed919c5 (SDK-only metadata diff)
 
-- Unreleased - 02 October 2026 (development turn 12; earlier 123/127/128 gaps reconciled, SDK 129 inspected)
+- 02 October 2026 (development turn 12; earlier 123/127/128 gaps reconciled, SDK 129 inspected)
   - Prioritized skipped earlier groups at the user's request; no LIGHTER implementation was made. Launch removal 123 needs no local deletion: no LaunchPool/HODLer/CandyDrop API family exists in this wrapper or the current official C# SDK index/tree. Unrelated Launch/Airdrop currency fixtures are preserved; no service-shutdown inference. The undocumented official C# SDK 129 diff changes three version/user-agent/diagnostic metadata files only, with no API/model changes to implement here. Other absent-number evidence remains open.
   - Closed the remaining OTC portion of 127 against the entire current signed POST /otc/order/create contract and linked schemas: all ten body fields, all three required acknowledgement fields, optional nullable ReceiveType (YOU/GATE/RECIPIENT/PERSON) and FIAT/CRYPTO/PAY/GET quote-validation sides. Existing enum values, convenience signature/positional cancellation token and long BankId are retained; HTTP bank_id is an exact numeric string. STABLE remains valid quote order_type metadata, but is not a fiat side. No account-type inference, remittance-name default, automatic bank/quote lookup or invented amount minimum/rounding.
   - Fixed HTTP 200 business errors being reported as successful fiat orders. Nonzero integer codes become errors; success requires code=0, string message and a valid integer Unix-second timestamp. Missing/malformed acknowledgements fail with HTTP metadata intact. ACK contains no order ID and is not bank payment completion. Saved DTO JSON now uses current snake_case keys and all eight required nonnull values; unknown enum instructions and lossy decimal/Int64 parsing fail. Existing C# types stay unchanged; older PascalCase saved DTOs require migration. This does not fix or claim reconciliation of every other OTC envelope/action.
@@ -206,7 +223,7 @@
   - Source: https://www.gate.com/help/unified-account/risk_control_mechanism/33018 (current linked multi-currency margin reference)
   - Source: https://www.gate.com/docs/developers/apiv4/en/futures/ (time filters, countdown milliseconds and trail/chase result containers)
 
-- Unreleased - 02 October 2026 (development turn 11; v4.106.130/131 closed)
+- 02 October 2026 (development turn 11; v4.106.130/131 closed)
   - Reconciled three entire current CrossEx contracts indexed by 130/131: public GET rule/symbols, signed GET history_positions and the previously missing signed POST positions/margin. Added optional GateCrossExSymbol.SupportsCross and raw GateCrossExHistoricalPosition.MarginMode, plus GateCrossExIsolatedMarginRequest/Response and UpdateIsolatedMarginAsync DTO/convenience overloads. This is not a full CrossEx module or LIGHTER 139 completion.
   - Both support flags map documented lowercase string booleans to bool? without assuming permission when absent/null; legacy boolean tokens remain readable, malformed values fail, and serialization writes string flags. Required symbol keys cannot silently become zero/null. The required max_market_size/contract_size keys allow captured legacy null values despite the string schema, and optional legacy DefaultLeverage is retained. No accessor type changes.
   - Historical PositionId/UserId stay nullable long, accepting exact integer/numeric-string identities and rejecting fractional/boolean/nonnumeric/overflow values instead of rounding. Symbol order counts/delisting milliseconds are also exact Int64. Symbol and history decimal metadata now rejects lossy floating tokens, underflow/overflow and blank values; genuine nullable omission/null stays supported. Scoped annotations reuse existing exact primitive codecs; generic converters and unrelated modules are unchanged. Saved response JSON must follow these wire shapes; decimal serialization writes strings.
@@ -219,7 +236,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/crossex/ (Query contract position history)
   - Source: https://www.gate.com/docs/developers/apiv4/en/crossex/ (Increase or decrease isolated margin; CrossexIsolatedMarginRequest; CrossexIsolatedMarginResponse)
 
-- Unreleased - 02 October 2026 (development turn 10; v4.106.126 closed)
+- 02 October 2026 (development turn 10; v4.106.126 closed)
   - Finished the Futures group against the whole current official module, not only the historical USD1 changelog entry: 71 distinct REST operations on 64 paths, 17 public/54 signed, on BTC/USDT/USD1. Added the four missing contracts_all, positions/{contract}/set_leverage, set_position_mode and bbo_orders paths. Added ordinary trading candles/timezone access and complete private liquidation filters while preserving legacy positional cancellation tokens.
   - Fixed fee to signed GET/query, batch_cancel_orders to signed POST/body and risk_limit_table to public unsigned GET. Reconciled collection/time-range/bulk orders, batches/countdown, position/dual-mode mutations, accounts/private histories, public metadata and trail/chase contracts. BBO retains integer quantities and independent book direction/depth; account holding mode has a separate enum from position direction. No account state inference, symbol substitution, automatic lookups or trading instructions.
   - Breaking changes approved by the user: GateFuturesTrade.Size and GateFuturesContract.OrderSizeMinimum/OrderSizeMaximum/TradeSize/PositionSize/MinimumLeverage/MaximumLeverage are decimal, accepting exact numeric strings/integers and rejecting lossy floating tokens, rounding, underflow and overflow. Existing numeric identity accessors remain long; numeric strings retain Int64 precision and invalid tokens fail. Existing Chase string IDs/raw id_string metadata remain unchanged. A seven-test failing regression exposed saved query/trail DTO identity coercion; exact parsing now also covers these fields and shared price-order integer identities/quantities without changing the generic converter or public types.
@@ -236,7 +253,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/futures/#cancel-batch-orders-by-specified-id-list
   - Source: https://www.gate.com/docs/developers/apiv4/en/futures/#level-based-bbo-contract-order-placement
 
-- Unreleased - 02 October 2026 (development turn 9)
+- 02 October 2026 (development turn 9)
   - Reconciled four standard single-order Futures contracts indexed by v4.106.126 against current creation/detail/amendment/cancellation tables and linked schemas on btc/usdt/usd1. Existing public signatures, fields, return types and signed methods remain intact. Follow the optional FuturesOrderAmendment fields, not the inconsistent example adding contract. Existing ReceiveWindow already supplies optional x-gate-exptime; no duplicate expiration mechanism is added.
   - Fixed unsafe custom-ID path substitution and the inherited regex's pipe/newline allowance and undocumented two-character asset minimum. Require exactly one positive actual long ID or literal t- custom identifier; format numbers invariantly. Validate defined creation/action enums, explicit market ioc, close=true with size=0 and hedge full-close size=0/reduce_only=true without choosing account mode, rewriting instructions, looking up order state or inventing market-dependent bounds.
   - Hardened saved GateFuturesOrderRequest JSON: require contract/size/price, reject explicit unknown nullable enum strings and reject blank/infinite, underflowing or precision-losing decimals instead of zero/null substitution. A regression proved decimal-aware readers can already underflow before the converter, so floating JSON tokens are rejected; exact strings/integers remain supported and typed decimal calls still write strings. The shared batch-creation DTO inherits this parsing change; batch endpoint reconciliation is still pending. Unrelated generic helpers/converters are unchanged.
@@ -253,7 +270,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/futures/#level-based-bbo-contract-order-placement
   - Source: https://www.gate.com/docs/developers/apiv4/en/delivery/#deliveryorder
 
-- Unreleased - 02 October 2026
+- 02 October 2026
   - Reconciled the current CFD contracts indexed by v4.106.132/v4.106.138 and the TradFi portion of v4.106.143: signed MT5 account, user activation, assets, commissions, symbol details and order submission. Removed the three retired Mt5Uid properties with user approval; fixtures no longer expose the field. Symbol-detail Leverage now retains the documented raw string instead of assuming an integer; both changes require consumer migration.
   - Added nullable integer GateTradFiOrderRequest.Leverage, omitting null without selecting a multiplier or guessing symbol-dependent rules. Preserved positional overloads/cancellation tokens and numeric monetary accessors. Validate required order symbols and documented side/price-type enums before I/O; reject embedded CSV collection entries so the ten-symbol detail limit cannot be bypassed. Existing commission category-only filtering remains supported.
   - Fixed HTTP 200 TradFi business errors being reported as success. Nonzero code or nonempty label now returns an error with HTTP metadata retained; missing/zero code with no label remains valid. Direct cancellation uses the same handler, preserves its signed DELETE/empty-acknowledgement contract, and formats positive actual long IDs invariantly. No retries, polling or automatic financial action.
@@ -274,7 +291,7 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/futures/#futurespricetriggeredorder
   - Source: https://www.gate.com/docs/developers/apiv4/en/delivery/#futurespricetriggeredorder
 
-- Unreleased - 01 October 2026
+- 01 October 2026
   - Reconciled all six current Futures price-triggered order contracts indexed by v4.106.126 on btc/usdt/usd1. Kept the signed GET/POST/DELETE collection routes, GET/DELETE ID routes and PUT /price_orders/amend body-ID route, public signatures and response enums/return types.
   - Added optional string Settlement to GateFuturesPriceTriggeredOrderUpdateRequest. An explicit body value must exactly match the selected client's route; null is omitted, while blank/unknown/mismatched values fail before I/O without rewriting. An enum-converter regression exposed silently discarded unknown strings, so the new field uses the documented string wire type. Missing/null saved amendment IDs fail deserialization.
   - Added Futures-only creation validation for required initial/trigger/prices/rule, writable order types, gtc/ioc and explicit market ioc, strategy_type=0 and numeric price references. Readonly is_close/is_reduce_only flags and response objects cannot be resubmitted as creation requests. Followed the explicit readonly/support restrictions over the inconsistent POST example and strategy enumeration. Amount/Size values are preserved; account mode, closing requirements, live trigger-price comparisons and quantity precision remain server-side.
@@ -357,6 +374,8 @@
   - Source: https://www.gate.com/docs/developers/apiv4/en/#changelog
   - Source: https://www.gate.com/docs/developers/apiv4/en/spot/#cancel-spot-pov-orders
   - Source: https://www.gate.com/docs/developers/apiv4/en/spot/#cancel-a-spot-pov-order
+### Earlier releases
+
 - Version 4.106.116 - 04 August 2026
   - Added all five signed Spot POV endpoints introduced by v4.106.116 and synchronized them with their complete current official contracts retrieved on 08 August 2026: create, list, detail, bulk cancel, and individual cancel under `/spot/pov_orders`.
     - Added decimal-string amount, optional limit and trigger prices, typed buy/sell side, integer participation rates `5` / `10` / `20` / `40`, every documented TTL from `1h` through `7d`, and validated optional `text` custom IDs.

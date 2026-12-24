@@ -50,4 +50,4 @@ The same review closed the recorded Local/UTC filter defect in both Futures clie
 
 336 new tests, 616 focused Futures/Delivery tests and 1,068 total offline tests passed. [FuturesCatchUpTests](tests/Gate.IO.Api.Tests/Futures/FuturesCatchUpTests.cs) covers the additional contract and safety regressions; existing single/price-order and shared Delivery tests remain green. Release builds for netstandard2.0/netstandard2.1, examples and tests passed with zero warnings/errors. PublicIntegration/LiveCapture were excluded and examples were not run.
 
-USD1 here is REST only: no added WebSocket, Delivery or DeFi settlement. The package version is 4.106.144. See the execution plan for December verification, open scopes and gaps. Nothing is published or pushed.
+USD1 here is REST only: no added WebSocket, Delivery or DeFi settlement. The October baseline was 4.106.144. For 4.106.201, see the [migration notes](README.md#migrating-from-4106144-to-4106201) and [verification record](EXECUTION_PLAN.md).

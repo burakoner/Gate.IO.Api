@@ -8,10 +8,10 @@
 	<PropertyGroup>
 		<PackageId>Gate.IO.Api</PackageId>
 		<Authors>Burak Öner</Authors>
-		<Version>4.106.144</Version>
-		<FileVersion>4.106.144</FileVersion>
-		<PackageVersion>4.106.144</PackageVersion>
-		<AssemblyVersion>4.106.144</AssemblyVersion>
+		<Version>4.106.201</Version>
+		<FileVersion>4.106.201</FileVersion>
+		<PackageVersion>4.106.201</PackageVersion>
+		<AssemblyVersion>4.106.201</AssemblyVersion>
 		<Description>Gate.IO API v4 Wrapper. Up-to-date, most-complete, well-organized, well-documented, easy-to-use, multi-task and multi-thread compatible Gate.IO Cryptocurrency Exchange Rest and Websocket Api Wrapper</Description>
 		<PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
 		<PackageTags>Gate Gate.IO Binance Coinbase Kraken KuCoin Bitstamp Huobi OKX ApiSharp Api Sharp Coin Token BNB BTC ETH Bitcoin Ether Ethereum Rest Web Socket Websocket Stream Webstream Client Wrapper Connector Crypto Currency Cryptocurrency Exchange Trade Trading Spot Margin Futures Derivates Stock Options Swap</PackageTags>
@@ -19,7 +19,7 @@
 		<GeneratePackageOnBuild>true</GeneratePackageOnBuild>
 		<NeutralLanguage>en</NeutralLanguage>
 		<PackageIcon>Gate.IO.png</PackageIcon>
-		<PackageReleaseNotes>Please refer to changelog at Github https://github.com/burakoner/Gate.IO.Api/blob/master/CHANGELOG.md</PackageReleaseNotes>
+		<PackageReleaseNotes>Breaking update from 4.106.144. Rebuild all consumers, including Bot and OTC record users. Review Options limits, Bot counters, saved orders and cancellation scope before resuming writes. https://github.com/burakoner/Gate.IO.Api/blob/master/README.md#migrating-from-4106144-to-4106201</PackageReleaseNotes>
 		<PackageProjectUrl>https://github.com/burakoner/Gate.IO.Api</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/burakoner/Gate.IO.Api</RepositoryUrl>
 		<GenerateDocumentationFile>True</GenerateDocumentationFile>

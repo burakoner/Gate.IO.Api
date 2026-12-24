@@ -1,10 +1,12 @@
 # Gate.IO.Api
 
-A .Net wrapper for the Gate.IO API as described on [Gate.IO](https://www.gate.io/docs/developers/apiv4/en/), with typed clients for the supported endpoints.
+A .NET wrapper for the [Gate API v4](https://www.gate.com/docs/developers/apiv4/en/) with typed REST and WebSocket clients.
+
+**Upgrading from 4.106.144?** [Read the breaking changes and migration steps](#migrating-from-4106144-to-4106201) before deploying 4.106.201.
 
 **If you think something is broken, something is missing or have any questions, please open an [Issue](https://github.com/burakoner/Gate.IO.Api/issues)**
 
-The current API catch-up scope, completed steps and review checkpoints are tracked in the [execution plan](EXECUTION_PLAN.md).
+The current API catch-up scope, completed steps and review checkpoints are tracked in the [execution plan](https://github.com/burakoner/Gate.IO.Api/blob/master/EXECUTION_PLAN.md).
 
 ## Donations
 
@@ -39,7 +41,7 @@ After doing either of above steps you should now be ready to actually start usin
 
 After installing it's time to actually use it. To get started we have to add the Gate.IO.Api namespace:  `using Gate.IO.Api;`.
 
-Gate.IO.Api provides two clients to interact with the Gate.IO.Api. The  `GateRestApiClient`  provides all rest API calls. The  `GateWebSocketClientOptions` provides functions to interact with the websocket provided by the Gate.IO.Api. Both clients are disposable and as such can be used in a  `using`statement.
+Use `GateRestApiClient` for REST calls and `GateWebSocketClient` for WebSocket subscriptions. Configure the latter with `GateWebSocketClientOptions`. Dispose the REST client when finished.
 
 ## Running tests
 
@@ -85,14 +87,27 @@ Remove-Item Env:\GATEIO_CAPTURE_PUBLIC_FIXTURE_FILTER
 
 Authenticated private endpoints are covered by contract tests and request construction/signing tests using fixtures and fake credentials. Do not commit real API keys or private account responses.
 
-## December 2026 migration (unreleased)
+## Migrating from 4.106.144 to 4.106.201
 
-The [execution plan](EXECUTION_PLAN.md) records work on all 42 entries published in the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) after 4.106.144 through 4.106.201 (24 December 2026). These changes are unreleased. Launch and Stock Options were checked against Gate's SDK specification; their dedicated website references could not be verified.
+**Breaking update: rebuild the entire application, including libraries and plug-ins.** The version follows Gate's API index, not binary compatibility. Do not replace the DLL under already compiled callers. Both targets remain .NET Standard 2.0 and 2.1 with ApiSharp 4.5.1.
+
+- **Options:** `PositionNotionalLimit` on `GateOptionsAccount` and `GateOptionsBalance` changed from `long` to `decimal`. Update DTOs, database columns and calculations; do not truncate fractional limits.
+- **Bot:** `GateBotPortfolioMetrics.ArbitrageCount`, `GridCount` and `FinishedRounds` changed from `int?` to `long?`. Preserve null and avoid narrowing conversions.
+- **Record inheritance:** previously compiled `with` expressions can throw `MissingMethodException`. Recompile consumers of `GateBotCreateResult`, `GateBotPortfolioDetail`, `GateBotRecommendationResult`, `GateBotRunningStrategiesPage`, `GateBotStopResult`, `GateOtcBankCreateRequest`, `GateOtcBankEnterpriseSupplementRequest`, `GateOtcBankPersonalSupplementRequest` and `GateOtcBankSupplementChecklist`. Retest derived records and equality checks.
+
+### Before enabling writes
+
+1. Pause automatic replay. [Verify saved requests](#reading-saved-instructions-safely) against the original intent, including identifiers, numeric precision, trigger direction and funding choices. Do not silently discard rejected fields.
+2. Check [Spot placement](#spot-order-placement): supply account and order type explicitly and give each batch item a unique client reference. For [TradFi updates](#tradfi-cfd-migration), supply both protection decisions. For Futures, both `CancelTrailOrdersAsync` overloads now require a filter; only `CancelAllTrailOrdersAsync()` requests unfiltered cancellation.
+3. Check `Success` and item-level results. A failed write can still carry an ID or data for [reconciliation](#checking-order-identity). Do not retry automatically. Validate [history timestamps](#history-timestamps) and [OTC bank submissions](#otc-bank-applications-and-review) before resuming jobs.
+
+### API changes by module
+
+This update covers the 42 entries in the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) after 4.106.144 through 4.106.201 (24 December 2026). Launch and Stock Options were checked against Gate's SDK specification; their dedicated website references could not be verified.
 
 - **Bot:** [Strategy changes and recovery](#bot-strategies-and-recovery) cover saved request migration, wider counters, mandatory fixed-stop price basis and reconciliation of uncertain writes.
 - **CrossEx:** [Securities, capacity and prediction markets](#crossex-securities-capacity-and-prediction-markets) add signed prediction rules, new transfer restrictions and stricter REST snapshots. Check the migration notes before replaying saved requests.
 - **Stock Options:** [Option contracts, positions and orders](#stock-options) have separate signing, quantity and cancellation rules. Review the safety restrictions before submitting instructions.
-- **Options:** `GateOptionsAccount.PositionNotionalLimit` and `GateOptionsBalance.PositionNotionalLimit` are now `decimal`. Rebuild consumers, update integer destinations and avoid truncating fractional limits. Numeric order IDs remain `long`.
 - **Launch:** [LaunchPool, HODLer Airdrop and CandyDrop](#launchpool-hodler-airdrop-and-candydrop) separate public discovery, signed participation and distribution records.
 - **Earn:** [Stock dual investments](#earn-stock-dual-investment) have separate public discovery, funding, redemption and reinvestment paths. For auto-invest, pass `GateEarnAutoInvestAssetType.Cryptocurrency` or `.Stock` explicitly to `GetAutoInvestMinimumAmountAsync` or set the DTO's `AssetType`. The obsolete overload without this choice throws `ArgumentException` locally. [Fixed Term acknowledgements and recovery](#fixed-term-acknowledgements-and-recovery) now require explicit business success. Product queries accept independent `Status` and `ShowStatus` filters.
 - **Alpha:** Gate removed both quote and order placement POSTs. Both overloads of `GetQuoteAsync` and `PlaceOrderAsync` are obsolete and throw `NotSupportedException` before HTTP. Order history and detail queries remain available.
@@ -281,11 +296,11 @@ Use `api.Futures.BTC.GetAdlRiskStatesAsync()`, `api.Futures.USDT.GetAdlRiskState
 
 Check transport success, the returned settlement and the requested dictionary entry before interpreting a snapshot. Missing/null required response fields fail deserialization instead of becoming `normal`, an empty mapping or time zero. Empty mappings contain no market evidence; null entries and unknown/empty state strings remain unconfirmed, not normal. Calculation times are preserved, with no automatic freshness threshold, polling or trading action. A reported market state is not an account-level guarantee against ADL.
 
-`GateFuturesSettlement.USD1` adds the `usd1` REST settlement and is accessible through both `api.Futures.USD1` and the indexer. Existing BTC/USDT values and clients are unchanged. This does not add a WebSocket URL, Delivery settlement or DeFi API; the [v4.106.126 changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) limits DeFi Futures to `btc`/`usdt`. The October review closed `126`. The December inventory includes 72 Futures operations on 65 paths, with 18 public and 54 signed. See the [audit record](FUTURES_REST_AUDIT.md) and [execution plan](EXECUTION_PLAN.md).
+`GateFuturesSettlement.USD1` adds the `usd1` REST settlement and is accessible through both `api.Futures.USD1` and the indexer. Existing BTC/USDT values and clients are unchanged. This does not add a WebSocket URL, Delivery settlement or DeFi API; the [v4.106.126 changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) limits DeFi Futures to `btc`/`usdt`. The October review closed `126`. The December inventory includes 72 Futures operations on 65 paths, with 18 public and 54 signed. See the [audit record](https://github.com/burakoner/Gate.IO.Api/blob/master/FUTURES_REST_AUDIT.md) and [execution plan](https://github.com/burakoner/Gate.IO.Api/blob/master/EXECUTION_PLAN.md).
 
 ## Futures REST migration and remaining families
 
-Seven approved public type changes are required: `GateFuturesTrade.Size` and `GateFuturesContract.OrderSizeMinimum`, `OrderSizeMaximum`, `TradeSize`, `PositionSize`, `MinimumLeverage`, `MaximumLeverage` are now `decimal`. Update consumers that assign these quantities to integer variables. The [contract](https://www.gate.com/docs/developers/apiv4/en/futures/#contract) and [trade](https://www.gate.com/docs/developers/apiv4/en/futures/#futurestrade) schemas use numeric strings without an integer-only restriction. These fields read exact decimal strings or integer tokens and reject floating JSON tokens, rounding, underflow and overflow. Existing numeric IDs stay `long`; integer strings retain Int64 precision, while fractional, boolean, nonnumeric and overflowing IDs fail. Existing string Chase IDs and raw `id_string` metadata keep their types.
+Already in 4.106.144: seven Futures quantity and leverage fields changed type. `GateFuturesTrade.Size` and `GateFuturesContract.OrderSizeMinimum`, `OrderSizeMaximum`, `TradeSize`, `PositionSize`, `MinimumLeverage`, `MaximumLeverage` are now `decimal`. Update consumers that assign these quantities to integer variables. The [contract](https://www.gate.com/docs/developers/apiv4/en/futures/#contract) and [trade](https://www.gate.com/docs/developers/apiv4/en/futures/#futurestrade) schemas use numeric strings without an integer-only restriction. These fields read exact decimal strings or integer tokens and reject floating JSON tokens, rounding, underflow and overflow. Existing numeric IDs stay `long`; integer strings retain Int64 precision, while fractional, boolean, nonnumeric and overflowing IDs fail. Existing string Chase IDs and raw `id_string` metadata keep their types.
 
 `GetAllContractsAsync()` adds the separate `contracts_all` query, including delisted contracts. Discover the actual contract for your selected settlement; the client does not substitute a symbol. `SetPositionLeverageAsync()` uses the new explicit `margin_mode` query, without replacing legacy leverage-zero semantics. `SetPositionModeAsync()` uses the account holding modes `Single`, `Dual`, `DualPlus`, distinct from an individual position's `single`/`dual_long`/`dual_short`. Changing holding mode requires no holdings or pending orders; this remains server-enforced, with no automatic cancellation. `PlaceBboOrderAsync()` requires an integer signed quantity, book direction and depth 1-20. Direction selects asks/bids and does not rewrite quantity or infer account mode.
 
@@ -546,6 +561,8 @@ All schema properties are optional. Partial objects remain readable, and legacy 
 UserId/SubAccountId/BalanceVersion keep their exact long types. Existing typed monetary fields accept exact decimal strings/integers and write strings; fractional/boolean/overflowing IDs and decimal rounding/underflow/overflow fail. Saved query JSON uses currency/sub_uid; migrate older PascalCase saved query DTOs. Empty/null or non-object HTTP-success responses are parse failures, not fabricated zero-balance snapshots; a real `{}` remains a valid partial object, not financial evidence.
 
 ## Rest Api Examples
+
+**Do not run this block against a funded account.** These independent call examples include withdrawals, transfers, order placement and cancellation. Replace placeholders only for the individual operation you intend to perform.
 
 ```csharp
 var api = new GateRestApiClient();
@@ -1213,11 +1230,10 @@ var crossex_33 = await api.CrossEx.GetMarketFundingInfoAsync(new[] { "BINANCE_FU
 
 ## WebSocket Api Examples
 
-The Gate.IO.Api socket client provides several socket endpoint to which can be subscribed.
+Public Spot ticker subscription (no credentials required):
 
 ```csharp
 var ws = new GateWebSocketClient();
-ws.SetApiCredentials("XXXXXXXX-API-KEY-XXXXXXXX", "XXXXXXXX-API-SECRET-XXXXXXXX");
-
-// TODO: Readme
+var subscription = await ws.Spot.SubscribeToTickersAsync(new[] { "BTC_USDT" },
+    update => Console.WriteLine($"{update.Data.Symbol}: {update.Data.Last}"));
 ```
