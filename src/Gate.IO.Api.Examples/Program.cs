@@ -413,6 +413,11 @@ internal class Program
         var tradfi_19 = await api.TradFi.ClosePositionAsync(1_000_000_001, new GateTradFiClosePositionRequest { CloseType = 1, CloseVolume = 0.01m });
         var tradfi_20 = await api.TradFi.GetPositionHistoryAsync(new GateTradFiPositionHistoryQueryRequest { Page = 1, PageSize = 50, Symbol = "XAUUSD", BeginTime = DateTime.UtcNow.AddDays(-7), EndTime = DateTime.UtcNow });
 
+        // Stock Options: public discovery only.
+        var optionUnderlyings = await api.StockOptions.GetUnderlyingsAsync("AAPL,TSLA");
+        var optionContracts = await api.StockOptions.GetContractsAsync("AAPL", page: 1, pageSize: 50);
+        var optionExpirations = await api.StockOptions.GetExpirationsAsync("AAPL");
+
         // Stock Methods
         var stock_01 = await api.Stock.GetAssetsAsync(GateStockPnlCalculationType.AverageCost, GateStockPnlPriceType.Intraday);
         var stock_02 = await api.Stock.GetSymbolsAsync(new GateStockSymbolQueryRequest { Exchange = GateStockExchange.UnitedStates, IncludeLocalizedDescriptions = true, Page = 1, PageSize = 50 });

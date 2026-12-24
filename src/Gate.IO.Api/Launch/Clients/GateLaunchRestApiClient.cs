@@ -299,15 +299,12 @@ public class GateLaunchRestApiClient
                 || token is JArray rows && rows.Any(x => x is not JObject { HasValues: true }))
                 return Invalid();
 
-            // Json.NET matches property names case-insensitively. An alias must not override
-            // the documented acknowledgement, even if an exact key is also present.
+            // Each write has one acknowledgement field. Reject competing IDs, aliases and failure flags.
             if (body != null)
             {
                 var key = typeof(T) == typeof(GateLaunchActionResult) ? "success"
                     : typeof(T) == typeof(GateLaunchPoolOrderResult) ? "flow_id" : "interest_coin";
-                if (token is not JObject ack || ack[key] == null
-                    || ack.Properties().Count(p => string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase)) != 1)
-                    return Invalid();
+                if (token is not JObject { Count: 1 } ack || ack[key] == null) return Invalid();
             }
             var value = token.ToObject<T>(serializer);
             if (value is GateLaunchActionResult action)

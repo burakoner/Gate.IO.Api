@@ -87,10 +87,11 @@ Authenticated private endpoints are covered by contract tests and request constr
 
 ## December 2026 migration (unreleased)
 
-The [execution plan](EXECUTION_PLAN.md) tracks the partial update from package 4.106.144 to the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) dated 24 December. Do not assume full 4.106.199 coverage.
+The [execution plan](EXECUTION_PLAN.md) tracks the partial update from package 4.106.144 to the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) dated 24 December. Stock Options is implemented against the linked SDK specification. The ordinary Stock update in v4.106.201 is still pending.
 
 - **Bot:** [Strategy changes and recovery](#bot-strategies-and-recovery) cover saved request migration, wider counters, mandatory fixed-stop price basis and reconciliation of uncertain writes.
 - **CrossEx:** [Securities, capacity and prediction markets](#crossex-securities-capacity-and-prediction-markets) add signed prediction rules, new transfer restrictions and stricter REST snapshots. Check the migration notes before replaying saved requests.
+- **Stock Options:** [Option contracts, positions and orders](#stock-options) have separate signing, quantity and cancellation rules. Review the safety restrictions before submitting instructions.
 - **Options:** `GateOptionsAccount.PositionNotionalLimit` and `GateOptionsBalance.PositionNotionalLimit` are now `decimal`. Rebuild consumers, update integer destinations and avoid truncating fractional limits. Numeric order IDs remain `long`.
 - **Launch:** [LaunchPool, HODLer Airdrop and CandyDrop](#launchpool-hodler-airdrop-and-candydrop) separate public discovery, signed participation and distribution records.
 - **Earn:** [Stock dual investments](#earn-stock-dual-investment) have separate public discovery, funding, redemption and reinvestment paths. For auto-invest, pass `GateEarnAutoInvestAssetType.Cryptocurrency` or `.Stock` explicitly to `GetAutoInvestMinimumAmountAsync` or set the DTO's `AssetType`. The obsolete overload without this choice throws `ArgumentException` locally. Fixed-term queries accept independent `Status` and `ShowStatus` filters.
@@ -115,7 +116,7 @@ var candyDrops = await api.Launch.GetCandyDropActivitiesAsync();
 - [HODLer Airdrop](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#gethodlerairdropprojectlist): pass `joinedOnly: true, signed: true` to request personal results. False means all, not unjoined. `JoinHodlerAirdropAsync` requires GT holdings and KYC; subaccounts and enterprise/institutional accounts are ineligible. The client requires a nonempty currency list for confirmation. A pending reward or distribution date is null, distinct from a zero payout.
 - [CandyDrop](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#getcandydropactivitylistv4): the activity list uses limit/offset, history uses page/limit. Activity rules are public; task progress is signed. Identify the activity with an ID or currency for either query. `RegisterCandyDropAsync` requires currency even with an activity ID. Confirmed registration does not mean a win or a payout.
 
-Neither `joinedOnly` nor `registerStatus` enables signing. Set `signed: true` explicitly on those lists to send API credentials. Histories and writes always require signatures. There is no separate claim endpoint in this contract. If a write returns an ambiguous result, reconcile the relevant history before resubmitting. The client does not retry automatically. Keep raw results and signed headers private.
+Neither `joinedOnly` nor `registerStatus` enables signing. Set `signed: true` explicitly on those lists to send API credentials. Histories and writes always require signatures. There is no separate claim endpoint in this contract. If a write returns an ambiguous result, reconcile the relevant history before resubmitting. The client requires a single unambiguous acknowledgement field for writes and does not retry automatically. Keep raw results and signed headers private.
 
 ## Earn stock dual investment
 
@@ -130,9 +131,33 @@ var picks = await api.Earn.GetStockDualInvestmentRecommendationsAsync(
 
 - `Put` means buy low and `Call` means sell high. Only normal/senior recommendation modes apply; pass prior plan IDs in `historyProductIds`. Stock plans and [order history](https://www.gate.com/docs/developers/apiv4/en/earn/#list-stock-dual-investment-orders) cap `pageSize` at 100. `GetStockDualInvestmentOrdersAsync` accepts an independent `limit` plus a time range sent as Unix seconds. `GetStockDualInvestmentBalanceAsync` returns USDT/BTC equivalents, not spendable funds. Absent stock amounts and times stay null. Existing crypto plan queries keep their C# signatures and saved numeric amounts; invalid or missing plan identity/type fails on retrieval.
 - [PlaceStockDualInvestmentOrderAsync](https://www.gate.com/docs/developers/apiv4/en/earn/#place-a-stock-dual-investment-order) takes a positive plan ID and amount. Verify the product, direction, currency, limits and eligibility first. For **put only**, `GateEarnStockDualOrderRequest.HitSpot`, `HitStock` and `HitSimple` can authorize collecting funds. True sends 1, false sends 0, null omits. The client never selects a funding account, infers the product direction or fetches a plan for you. Custom text uses `t-` plus 1–28 ASCII letters, digits, underscores, dots or hyphens.
-- Check `Success` and `Data?.Status` separately. An identified canceled, failed or unrecognized placement can return order data alongside an error. `INIT` is not settlement. If the response is missing, conflicting or uncertain, reconcile order history before acting again. No automatic retry.
+- Check `Success` and `Data?.Status` separately. An identified canceled, failed or unrecognized placement can return order data alongside an error. `INIT` is not settlement. If the response is missing, conflicting or uncertain, reconcile order history before acting again. No automatic retry. The client rejects conflicting case aliases in placement and redemption preview responses.
 - [GetStockDualInvestmentRefundPreviewAsync](https://www.gate.com/docs/developers/apiv4/en/earn/#preview-stock-dual-investment-redemption) checks the returned order ID and token. Review fees, amounts and settlement currency. Only an explicit [RefundStockDualInvestmentOrderAsync](https://www.gate.com/docs/developers/apiv4/en/earn/#redeem-a-stock-dual-investment-order) with the same ID and unmodified `RequestId` requests redemption. Never log preview tokens, saved instructions or raw results.
 - [UpdateStockDualInvestmentReinvestAsync](https://www.gate.com/docs/developers/apiv4/en/earn/#reinvest-a-stock-dual-investment-order) requires a positive order ID and an explicit `enabled` decision as a client safety rule. Optional duration is in seconds; omission leaves the one-day default to Gate. Redemption and reinvestment have no documented response payload. Do not infer a new balance from the acknowledgement.
+
+## Stock options
+
+Use `api.StockOptions` ([Gate reference](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md)), separate from `api.Stock` and crypto `api.Options`. Stock copy-trading headers do not apply. The six public queries work without credentials.
+
+```csharp
+// Stock Options: public discovery only.
+var optionUnderlyings = await api.StockOptions.GetUnderlyingsAsync("AAPL,TSLA");
+var optionContracts = await api.StockOptions.GetContractsAsync("AAPL", page: 1, pageSize: 50);
+var optionExpirations = await api.StockOptions.GetExpirationsAsync("AAPL");
+if (optionContracts.Success)
+{
+    var page = optionContracts.Data.Data;
+    foreach (var contract in page.List)
+        Console.WriteLine($"{contract.Symbol}: {contract.ExpirationDate}");
+}
+```
+
+- Check `Success` first. `result.Data` contains the Gate envelope (empty `Label` on success, optional `Message`, server `Timestamp` in Unix **milliseconds**). `result.Data.Data` is the operation result. Empty lists are valid. Financial values are decimals; unavailable values such as an empty SEC cap, index price, frozen quantity or previous close are null. Order IDs are positive `long` values sent in paths and read from decimal strings.
+- Use `GetFeeRatesAsync` and [contract terms](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptioncontracts) to check fees, exchange (currently `us`), price precision, size limits, increment and trading permissions. Contract pages allow up to 1,000 items. Use `yyyy-MM-dd` dates unchanged. For both types, omit `optionType` on contracts; `GetChainAsync` also accepts `GateStockOptionType.All`. `GetOrderBookAsync` returns at most one price per side without sizes. Both can be empty for an unknown contract.
+- [GetPositionsAsync](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptionpositions) supports latest and mark valuation. Aggregate daily PnL includes positions closed today. Gate uses zero for unavailable last/mark and opening time (Unix epoch after conversion). Check available long quantity before selling. No automatic contract or balance lookup is made.
+- [PlaceOrderAsync](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#createoptionorder): sell = 1, buy = 2. Limit requires a positive price and day or GTC; market accepts day only and the wrapper rejects a price. Client order ID is optional (30 UTF-8 bytes for placement); blank is omitted. [ClosePositionAsync](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#closeoptionposition) requires an explicit type and quantity even though Gate defaults the type to market. Gate determines the side and uses day. Placement returns `Id`, closing returns `OrderId`. Neither proves a fill.
+- [UpdateOrderAsync](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#updateoptionorder) takes a positive price and **new total quantity**, including fills. Check filled quantity and available position first. Only limit orders can be amended or canceled. `CancelOrderAsync` targets one ID. [CancelOrdersAsync](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#cancelalloptionorders) requires at least one filter in the signed DELETE body. Use `CancelAllOrdersAsync()` only to cancel **all** option limit orders. Bulk acknowledgement does not confirm final order states.
+- A mismatched amendment, cancellation or detail ID returns an error with the returned identity retained in `result.Data.Data`. Reconcile via `GetOrderAsync` before acting again. `GetOrdersAsync` has no pagination (new/partially filled); `GetOrderHistoryAsync` covers filled, canceled and rejected orders, up to 100 per page, filtering creation time in Unix **seconds**. Cancellation does not undo fills. Never assume a failed or missing acknowledgement means nothing executed. No automatic retries.
 
 ## Stock trading
 
@@ -809,6 +834,11 @@ var tradfi_17 = await api.TradFi.GetPositionsAsync();
 var tradfi_18 = await api.TradFi.UpdatePositionAsync(1_000_000_001, new GateTradFiPositionUpdateRequest { TakeProfitPrice = 110.0m, StopLossPrice = 90.0m });
 var tradfi_19 = await api.TradFi.ClosePositionAsync(1_000_000_001, new GateTradFiClosePositionRequest { CloseType = 1, CloseVolume = 0.01m });
 var tradfi_20 = await api.TradFi.GetPositionHistoryAsync(new GateTradFiPositionHistoryQueryRequest { Page = 1, PageSize = 50, Symbol = "XAUUSD", BeginTime = DateTime.UtcNow.AddDays(-7), EndTime = DateTime.UtcNow });
+
+// Stock Options: public discovery only.
+var optionUnderlyings = await api.StockOptions.GetUnderlyingsAsync("AAPL,TSLA");
+var optionContracts = await api.StockOptions.GetContractsAsync("AAPL", page: 1, pageSize: 50);
+var optionExpirations = await api.StockOptions.GetExpirationsAsync("AAPL");
 
 // Stock Methods
 var stock_01 = await api.Stock.GetAssetsAsync(GateStockPnlCalculationType.AverageCost, GateStockPnlPriceType.Intraday);

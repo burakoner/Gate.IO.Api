@@ -316,6 +316,7 @@ public class EarnStockDualTests
     public async Task InvalidAcknowledgements_NeverConfirmOrRetry(bool raw)
     {
         foreach (var response in new[] { "{}", "[]", "null", "{", """{"id":2,"status":"INIT"}""",
+            """{"id":2,"plan_id":176,"status":"FAILED","Status":"INIT"}""", Order + "{}",
             """{"id":2,"id":3,"plan_id":176,"status":"INIT"}""", """{"id":1.3,"plan_id":176,"status":"INIT"}""",
             """{"id":2,"plan_id":176,"status":"INIT","invest_amount":"1.00000000000000000000000000001"}""",
             """{"id":2,"plan_id":175,"status":"INIT"}""", """{"id":2,"plan_id":176,"status":"INIT","text":1}""" })
@@ -329,6 +330,7 @@ public class EarnStockDualTests
         }
 
         foreach (var response in new[] { "{}", """{"order_id":1,"req_id":"token"}""", """{"order_id":9007199254740993}""",
+            """{"order_id":9007199254740993,"req_id":"x","Req_Id":"y"}""",
             """{"order_id":9007199254740993,"req_id":true}""", """{"order_id":9007199254740993,"req_id":" "}""" })
         {
             var handler = Handler(response);
@@ -426,6 +428,7 @@ public class EarnStockDualTests
     [InlineData("[]")]
     [InlineData("""{"label":"REFUSED","message":"refused"}""")]
     [InlineData("""{"code":123}""")]
+    [InlineData("""{}{"label":"REFUSED"}""")]
     public async Task UnexpectedActionResponses_AreNotConfirmed(string json)
     {
         foreach (var raw in new[] { true, false })

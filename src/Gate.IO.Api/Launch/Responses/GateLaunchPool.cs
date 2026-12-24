@@ -4,11 +4,11 @@ namespace Gate.IO.Api.Launch;
 public record GateLaunchPoolProject
 {
     /// <summary>Project ID.</summary>
-    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long ProjectId { get; set; }
 
     /// <summary>Project name.</summary>
-    [JsonProperty("name", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("name", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Name { get; set; }
 
     /// <summary>Total rewards.</summary>
@@ -24,11 +24,11 @@ public record GateLaunchPoolProject
     public DateTime EndTime { get; set; }
 
     /// <summary>Staking period in days.</summary>
-    [JsonProperty("days", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("days", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public int Days { get; set; }
 
     /// <summary>1 ongoing, 2 warming up, 3 ended.</summary>
-    [JsonProperty("project_state", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("project_state", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public int ProjectState { get; set; }
 
     /// <summary>Pools grouped by staking currency.</summary>
@@ -40,11 +40,11 @@ public record GateLaunchPoolProject
 public record GateLaunchPoolRewardPool
 {
     /// <summary>Reward pool ID.</summary>
-    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long RewardPoolId { get; set; }
 
     /// <summary>Staking currency.</summary>
-    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Coin { get; set; }
 
     /// <summary>Estimated APR, not a guaranteed yield.</summary>
@@ -84,7 +84,7 @@ public record GateLaunchPoolRequirement
 public record GateLaunchPoolOrderResult
 {
     /// <summary>Order ID.</summary>
-    [JsonProperty("flow_id", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("flow_id", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long FlowId { get; set; }
 }
 
@@ -92,19 +92,19 @@ public record GateLaunchPoolOrderResult
 public record GateLaunchPoolPledgeRecord
 {
     /// <summary>Creation date as returned; no time zone specified.</summary>
-    [JsonProperty("create_timest", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("create_timest", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string CreateTime { get; set; }
 
     /// <summary>Reward currency.</summary>
-    [JsonProperty("reward_coin", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("reward_coin", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string RewardCoin { get; set; }
 
     /// <summary>Staking currency.</summary>
-    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Coin { get; set; }
 
     /// <summary>1 stake, 2 redeem.</summary>
-    [JsonProperty("type", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("type", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public int Type { get; set; }
 
     /// <summary>Operation amount.</summary>
@@ -112,7 +112,7 @@ public record GateLaunchPoolPledgeRecord
     public decimal Amount { get; set; }
 
     /// <summary>Record ID.</summary>
-    [JsonProperty("id", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("id", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long Id { get; set; }
 }
 
@@ -120,11 +120,11 @@ public record GateLaunchPoolPledgeRecord
 public record GateLaunchPoolRewardRecord
 {
     /// <summary>Reward date as returned.</summary>
-    [JsonProperty("reward_timest", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("reward_timest", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string RewardTime { get; set; }
 
     /// <summary>Reward currency.</summary>
-    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("coin", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Coin { get; set; }
 
     /// <summary>Active stake.</summary>

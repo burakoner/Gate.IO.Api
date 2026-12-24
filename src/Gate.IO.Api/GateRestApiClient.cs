@@ -65,6 +65,9 @@ public class GateRestApiClient : RestApiClient
     /// </summary>
     public GateStockRestApiClient Stock { get; }
 
+    /// <summary>Stock option market data, positions and orders.</summary>
+    public GateStockOptionsRestApiClient StockOptions { get; }
+
     /// <summary>
     /// Options Client
     /// </summary>
@@ -175,7 +178,7 @@ public class GateRestApiClient : RestApiClient
         Delivery = new GateDeliveryRestApiClient(this);
         TradFi = new GateTradFiRestApiClient(this, options.TradFiLeadTrading);
         Stock = new GateStockRestApiClient(this, options.StockLeadTrading);
-
+        StockOptions = new GateStockOptionsRestApiClient(this);
         Options = new GateOptionsRestApiClient(this);
         EarnUni = new GateEarnUniRestApiClient(this);
         MultiCollateralLoan = new GateMultiCollateralLoanRestApiClient(this);

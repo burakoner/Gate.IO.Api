@@ -8,15 +8,15 @@ public record GateHodlerAirdropProject
     public long HodlerId { get; set; }
 
     /// <summary>Project name.</summary>
-    [JsonProperty("name", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("name", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Name { get; set; }
 
     /// <summary>Airdrop currency.</summary>
-    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Asset { get; set; }
 
     /// <summary>UNDERWAY, PREHEAT or FINISH.</summary>
-    [JsonProperty("status", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("status", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Status { get; set; }
 
     /// <summary>Total airdrop amount.</summary>
@@ -48,7 +48,7 @@ public record GateHodlerAirdropProject
 public record GateHodlerAirdropOrderResult
 {
     /// <summary>Airdrop currencies.</summary>
-    [JsonProperty("interest_coin", Required = Required.Always, ItemConverterType = typeof(GateLaunchValueConverter))]
+    [JsonProperty("interest_coin", Required = Required.Always, ItemConverterType = typeof(GateStrictValueConverter))]
     public List<string> InterestCoins { get; set; }
 }
 
@@ -60,7 +60,7 @@ public record GateHodlerAirdropOrderRecord
     public long HodlerId { get; set; }
 
     /// <summary>Airdrop currency.</summary>
-    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Asset { get; set; }
 
     /// <summary>Effective average GT holding.</summary>
@@ -88,7 +88,7 @@ public record GateHodlerAirdropRecord
     public long HodlerId { get; set; }
 
     /// <summary>Airdrop currency.</summary>
-    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("asset", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Asset { get; set; }
 
     /// <summary>Base distribution. Empty when pending.</summary>
@@ -104,7 +104,7 @@ public record GateHodlerAirdropRecord
     public DateTime? DeliveryTime { get; set; }
 
     // Gate requires the key even when the value is an empty string.
-    [JsonProperty("delivery_timest", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("delivery_timest", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     private string DeliveryTimeText
     {
         get => DeliveryTime.HasValue ? GateLaunchUtcTextConverter.FormatUtc(DeliveryTime.Value) : "";
@@ -112,6 +112,6 @@ public record GateHodlerAirdropRecord
     }
 
     /// <summary>0 not exchanged; 1 exchanged for GT.</summary>
-    [JsonProperty("exchange", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("exchange", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Exchange { get; set; }
 }

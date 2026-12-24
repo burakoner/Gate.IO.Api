@@ -8,7 +8,9 @@ internal sealed class GateSavedInstructionConverter : JsonConverter
         || type == typeof(GateLaunchPoolRedeemRequest) || type == typeof(GateHodlerAirdropOrderRequest)
         || type == typeof(GateCandyDropRegisterRequest)
         || type == typeof(GateEarnStockDualOrderRequest) || type == typeof(GateEarnStockDualRefundRequest)
-        || type == typeof(GateEarnStockDualReinvestUpdateRequest);
+        || type == typeof(GateEarnStockDualReinvestUpdateRequest)
+        || type == typeof(GateStockOptionOrderRequest) || type == typeof(GateStockOptionOrderUpdateRequest)
+        || type == typeof(GateStockOptionClosePositionRequest) || type == typeof(GateStockOptionCancelOrdersRequest);
 
     public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
     {

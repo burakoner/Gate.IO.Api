@@ -197,7 +197,8 @@ public partial class GateEarnRestApiClient
         var body = new ParameterCollection();
         body.SetBody(request);
         var result = await _.SendRequestInternal<object>(_.GetUrl(api, v4, earn, StockDual + endpoint),
-            HttpMethod.Post, ct, true, bodyParameters: body).ConfigureAwait(false);
+            HttpMethod.Post, ct, true, bodyParameters: body,
+            deserializer: JsonSerializer.Create(new JsonSerializerSettings { CheckAdditionalContent = true })).ConfigureAwait(false);
         if (result.Request != null) result.Request.Body = "[stock dual instruction omitted]";
         // ApiSharp's raw-response path tries to parse the documented empty HTTP 200 as JSON.
         if (_.ClientOptions.RawResponse && result.Response?.StatusCode == System.Net.HttpStatusCode.OK
@@ -217,6 +218,7 @@ public partial class GateEarnRestApiClient
         var serializer = JsonSerializer.Create(new JsonSerializerSettings
         {
             FloatParseHandling = FloatParseHandling.Decimal, DateParseHandling = DateParseHandling.None,
+            CheckAdditionalContent = true,
             Converters = { new GateSensitiveEnvelopeConverter() },
         });
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, earn, endpoint),
@@ -234,6 +236,10 @@ public partial class GateEarnRestApiClient
                 token = serializer.Deserialize<JToken>(reader);
             }
             if (token is not (JArray or JObject) || token is JObject obj && (!obj.HasValues || obj["label"] != null))
+                return Invalid();
+            // A case alias must not replace a failed status, order ID or refund preview token.
+            if (token is JObject fields && (body != null || typeof(T) == typeof(GateEarnStockDualRefundPreview))
+                && fields.Properties().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
                 return Invalid();
             if (token is JArray rows && endpoint.EndsWith("/investment_plan", StringComparison.Ordinal)
                 && rows.Any(row => row is not JObject || row["exercise_price"]?.Type is not (null or JTokenType.Integer or JTokenType.Float)))

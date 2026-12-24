@@ -6,11 +6,11 @@ namespace Gate.IO.Api.Launch;
 public sealed record GateLaunchPoolOrderRequest
 {
     /// <summary>Project ID.</summary>
-    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long ProjectId { get; set; }
 
     /// <summary>Reward pool ID.</summary>
-    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long RewardPoolId { get; set; }
 
     /// <summary>Explicit amount in the pool currency.</summary>
@@ -24,11 +24,11 @@ public sealed record GateLaunchPoolOrderRequest
 public sealed record GateLaunchPoolRedeemRequest
 {
     /// <summary>Project ID.</summary>
-    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("pid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long ProjectId { get; set; }
 
     /// <summary>Reward pool ID.</summary>
-    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("rid", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long RewardPoolId { get; set; }
 
     /// <summary>Explicit amount in the pool currency.</summary>
@@ -42,7 +42,7 @@ public sealed record GateLaunchPoolRedeemRequest
 public sealed record GateHodlerAirdropOrderRequest
 {
     /// <summary>Activity ID.</summary>
-    [JsonProperty("hodler_id", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("hodler_id", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public long HodlerId { get; set; }
 }
 
@@ -52,10 +52,10 @@ public sealed record GateHodlerAirdropOrderRequest
 public sealed record GateCandyDropRegisterRequest
 {
     /// <summary>Required project currency.</summary>
-    [JsonProperty("currency", Required = Required.Always), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", Required = Required.Always), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>Optional additional identifier.</summary>
-    [JsonProperty("activity_id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("activity_id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public long? ActivityId { get; set; }
 }

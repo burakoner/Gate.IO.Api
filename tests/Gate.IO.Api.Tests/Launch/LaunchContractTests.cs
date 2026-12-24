@@ -387,6 +387,7 @@ public class LaunchContractTests
     }
 
     [Theory]
+    [InlineData("""{"flow_id":1,"success":false}""")]
     [InlineData("""{"flow_id":1.2}""")]
     [InlineData("""{"flow_id":"1"}""")]
     [InlineData("""{"flow_id":0}""")]

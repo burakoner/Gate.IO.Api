@@ -4,11 +4,11 @@ namespace Gate.IO.Api.Launch;
 public record GateCandyDropActivity
 {
     /// <summary>Activity ID.</summary>
-    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public long? Id { get; set; }
 
     /// <summary>Project currency.</summary>
-    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>Total reward pool.</summary>
@@ -24,11 +24,11 @@ public record GateCandyDropActivity
     public DateTime? EndTime { get; set; }
 
     /// <summary>Task types.</summary>
-    [JsonProperty("rule_name", NullValueHandling = NullValueHandling.Ignore, ItemConverterType = typeof(GateLaunchValueConverter))]
+    [JsonProperty("rule_name", NullValueHandling = NullValueHandling.Ignore, ItemConverterType = typeof(GateStrictValueConverter))]
     public List<string> RuleNames { get; set; }
 
     /// <summary>Participant count.</summary>
-    [JsonProperty("participants", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("participants", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public long? Participants { get; set; }
 
     /// <summary>Maximum reward per user.</summary>
@@ -40,7 +40,7 @@ public record GateCandyDropActivity
 public record GateCandyDropActivityRules
 {
     /// <summary>Project currency.</summary>
-    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>Total reward pool.</summary>
@@ -64,7 +64,7 @@ public record GateCandyDropActivityRules
 public record GateCandyDropPrizePool
 {
     /// <summary>Prize pool type.</summary>
-    [JsonProperty("prize_pool_type", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("prize_pool_type", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public int? PrizePoolType { get; set; }
 
     /// <summary>Total prize amount.</summary>
@@ -84,15 +84,15 @@ public record GateCandyDropPrizePool
 public record GateCandyDropTask
 {
     /// <summary>Task name.</summary>
-    [JsonProperty("task_name", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("task_name", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string TaskName { get; set; }
 
     /// <summary>Task subtitle.</summary>
-    [JsonProperty("task_desc", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("task_desc", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string TaskDescription { get; set; }
 
     /// <summary>Exclusive task label or dash.</summary>
-    [JsonProperty("exclusive_label", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("exclusive_label", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string ExclusiveLabel { get; set; }
 }
 
@@ -100,7 +100,7 @@ public record GateCandyDropTask
 public record GateCandyDropTaskProgress
 {
     /// <summary>Project currency.</summary>
-    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>Total reward pool.</summary>
@@ -124,15 +124,15 @@ public record GateCandyDropTaskProgress
 public record GateCandyDropTaskProgressItem
 {
     /// <summary>Task name.</summary>
-    [JsonProperty("task_name", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("task_name", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string TaskName { get; set; }
 
     /// <summary>Task subtitle.</summary>
-    [JsonProperty("task_desc", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("task_desc", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string TaskDescription { get; set; }
 
     /// <summary>Task-specific progress text; no common unit.</summary>
-    [JsonProperty("value", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("value", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Value { get; set; }
 }
 
@@ -140,15 +140,15 @@ public record GateCandyDropTaskProgressItem
 public record GateCandyDropParticipationRecord
 {
     /// <summary>Activity ID.</summary>
-    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("id", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public long? Id { get; set; }
 
     /// <summary>Project currency.</summary>
-    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>ongoing, awaiting_draw, won or not_win.</summary>
-    [JsonProperty("status", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("status", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Status { get; set; }
 
     /// <summary>UTC registration time.</summary>
@@ -160,7 +160,7 @@ public record GateCandyDropParticipationRecord
 public record GateCandyDropAirdropRecord
 {
     /// <summary>Project currency.</summary>
-    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateLaunchValueConverter))]
+    [JsonProperty("currency", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Currency { get; set; }
 
     /// <summary>UTC distribution time.</summary>

@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 27, Stock Options and review)
+  - Completed the remaining [v4.106.182](https://www.gate.com/docs/developers/apiv4/en/#changelog) group with 15 [Stock Options endpoints](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md). See [usage and safety](README.md#stock-options) for explicit closing instructions, absolute order quantities, filtered vs all-order cancellation and reconciliation of mismatched IDs.
+  - Reviewed Earn and Launch acknowledgements: reject conflicting placement states, ambiguous redemption previews, extra JSON documents and contradictory Launch confirmations. No automatic retries.
+  - Release build clean; 2,854 offline tests passed including 85 Stock Options tests. No live account activity or package version change. [Execution plan](EXECUTION_PLAN.md): v4.106.201 ordinary Stock remains.
+
 - Unreleased - 24 December 2026 (development turn 26, Launch)
   - Added the 15 [v4.106.163](https://www.gate.com/docs/developers/apiv4/en/#changelog) LaunchPool, HODLer Airdrop and CandyDrop routes using [Gate's SDK reference](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md). See the [execution plan](EXECUTION_PLAN.md) for the reference version and website verification limit.
   - [Usage](README.md#launchpool-hodler-airdrop-and-candydrop): public lists stay unsigned by default. HODLer and CandyDrop lists accept explicit signing. No implicit staking, redemption, registration or retry. Pending amounts are distinct from zero and ambiguous confirmations fail.
