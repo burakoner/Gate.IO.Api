@@ -32,6 +32,65 @@ public class FuturesDecemberContractTests
     }
 
     [Theory]
+    [InlineData("\"amount\":\"1,00\"")]
+    [InlineData("\"activation_price\":\"1e-60\"")]
+    [InlineData("\"trigger_price\":1.12345678901234567890123456789")]
+    [InlineData("\"extremum_price\":\"1.12345678901234567890123456789\"")]
+    [InlineData("\"amount\":1")]
+    public async Task Trail_order_values_require_exact_strings(string field)
+    {
+        var row = "{\"id\":123," + field + "}";
+        var handler = Handler("{\"code\":0,\"data\":{\"order\":" + row + ",\"orders\":[" + row + "]}}");
+        using var client = Client(handler);
+        var api = client.Futures.USDT;
+        var detail = await api.GetTrailOrderAsync(123);
+        var list = await api.GetTrailOrdersAsync(new());
+        var update = await api.UpdateTrailOrderAsync(new() { OrderId = 123, Amount = 1 });
+        Assert.False(detail.Success);
+        Assert.False(list.Success);
+        Assert.False(update.Success);
+        Assert.Null(detail.Data);
+        Assert.Null(list.Data);
+        Assert.Null(update.Data);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Trail_update_preserves_exact_signed_quantities_zero_and_unavailable_prices()
+    {
+        const string order = """
+            {"code":0,"data":{"order":{"id":123,"amount":"-0.1234567890123456789012345678",
+            "activation_price":"0","trigger_price":null,"extremum_price":"1e-28"}}}
+            """;
+        var handler = Handler(order);
+        using var client = Client(handler);
+        var request = new GateFuturesTrailOrderUpdateRequest
+        {
+            OrderId = 123, Amount = -0.1234567890123456789012345678m, ActivationPrice = 0,
+        };
+        var result = await client.Futures.USDT.UpdateTrailOrderAsync(request);
+        Assert.True(result.Success, result.Error?.ToString());
+        Assert.Equal(request.Amount, result.Data.Amount);
+        Assert.Equal(0m, result.Data.ActivationPrice);
+        Assert.Null(result.Data.TriggerPrice);
+        Assert.Equal(1e-28m, result.Data.ExtremumPrice);
+        var body = JObject.Parse(Assert.Single(handler.Requests).Content);
+        Assert.Equal("-0.1234567890123456789012345678", (string?)body["amount"]);
+        Assert.Equal("0", (string?)body["activation_price"]);
+    }
+
+    [Fact]
+    public async Task Trail_change_log_rejects_an_underflowing_activation_price()
+    {
+        var handler = Handler("""{"code":0,"data":{"change_log":[{"updated_at":1,"activation_price":"1e-60"}]}}""");
+        using var client = Client(handler);
+        var result = await client.Futures.USDT.GetTrailOrderChangeLogAsync(new() { OrderId = 123 });
+        Assert.False(result.Success);
+        Assert.Null(result.Data);
+        Assert.Single(handler.Requests);
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData(GateFuturesTrailPriceType.Unknown)]
     [InlineData((GateFuturesTrailPriceType)4)]

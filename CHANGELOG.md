@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 38, CR-07)
+  - [Spot acknowledgements](README.md#spot-placement-acknowledgements): compare echoed amounts and limit prices. Reject lossy financial fields in placement, single detail, single cancellation and amendment responses.
+  - [Futures trail migration](README.md#reading-saved-instructions-safely): save quantities and activation prices as strings. Verify and migrate old floating JSON numbers. REST trail amounts and prices must be exact decimal strings.
+  - Release build clean; 3,555 offline tests passed. No public signature or version changes. [TradFi protection remains open](EXECUTION_PLAN.md#remaining-release-work).
+
 - Unreleased - 24 December 2026 (development turn 37, CR-16)
   - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify echoed time-in-force, STP, funding, RPI and processing choices on single and batch placements. Reject malformed choices without returning coerced data. Reconcile valid but conflicting results before retrying.
   - Release build clean; 3,503 offline tests passed. No public signature or version changes. [Two findings remain](EXECUTION_PLAN.md#remaining-release-work): amount precision and matching, and TradFi protection.

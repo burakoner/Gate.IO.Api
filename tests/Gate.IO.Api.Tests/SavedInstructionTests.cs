@@ -140,6 +140,30 @@ public class SavedInstructionTests
         }
     }
 
+    [Theory]
+    [InlineData("1e-60")]
+    [InlineData("1.00000000000000000000000000001")]
+    [InlineData("0.25")]
+    [InlineData("\"1,00\"")]
+    [InlineData("\"1e-60\"")]
+    [InlineData("\"1.00000000000000000000000000001\"")]
+    [InlineData("true")]
+    public void Trail_amount_and_activation_never_round_or_turn_into_immediate_triggers(string token)
+    {
+        foreach (var handling in new[] { FloatParseHandling.Double, FloatParseHandling.Decimal })
+        {
+            var settings = new JsonSerializerSettings { FloatParseHandling = handling };
+            const string create = "{\"contract\":\"BTC_USDT\",\"price_type\":1,\"amount\":";
+            Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<GateFuturesTrailOrderRequest>(
+                create + token + "}", settings));
+            Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<GateFuturesTrailOrderRequest>(
+                create + "1,\"activation_price\":" + token + "}", settings));
+            foreach (var name in new[] { "Amount", "ActivationPrice" })
+                Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<GateFuturesTrailOrderUpdateRequest>(
+                    "{\"OrderId\":1,\"" + name + "\":" + token + "}", settings));
+        }
+    }
+
     [Fact]
     public void Trail_numbers_round_trip_without_an_intermediate_double()
     {
@@ -148,9 +172,28 @@ public class SavedInstructionTests
             Contract = "BTC_USDT", PriceType = GateFuturesTrailPriceType.Latest,
             Amount = 0.1234567890123456789012345678m, ActivationPrice = 123456789.1234567890123m
         };
-        using var reader = new JsonTextReader(new StringReader(JsonConvert.SerializeObject(request)));
+        var json = JsonConvert.SerializeObject(request);
+        Assert.Equal("0.1234567890123456789012345678", (string?)JObject.Parse(json)["amount"]);
+        Assert.Equal(JTokenType.String, JObject.Parse(json)["activation_price"]!.Type);
+        using var reader = new JsonTextReader(new StringReader(json));
         Assert.Equal(request, JsonSerializer.CreateDefault().Deserialize<GateFuturesTrailOrderRequest>(reader));
         Assert.Equal(FloatParseHandling.Double, reader.FloatParseHandling);
+    }
+
+    [Fact]
+    public void Trail_update_preserves_integer_inputs_explicit_zero_and_optional_null()
+    {
+        var request = JsonConvert.DeserializeObject<GateFuturesTrailOrderUpdateRequest>(
+            """{"OrderId":41,"Amount":-1,"ActivationPrice":0}""")!;
+        Assert.Equal(-1, request.Amount);
+        Assert.Equal(0, request.ActivationPrice);
+        request.Amount = -0.1234567890123456789012345678m;
+        var json = JsonConvert.SerializeObject(request);
+        Assert.Equal(JTokenType.String, JObject.Parse(json)["Amount"]!.Type);
+        Assert.Equal("0", (string?)JObject.Parse(json)["ActivationPrice"]);
+        Assert.Equal(request, JsonConvert.DeserializeObject<GateFuturesTrailOrderUpdateRequest>(json));
+        request.ActivationPrice = null;
+        Assert.Equal(request, JsonConvert.DeserializeObject<GateFuturesTrailOrderUpdateRequest>(JsonConvert.SerializeObject(request)));
     }
 
     [Fact]

@@ -53,6 +53,7 @@ internal static class GateOrderIdentity
             return Invalid();
         try
         {
+            if (typeof(T) == typeof(GateSpotOrder) && !GateSpotOrderNumbers.Prepare(data)) return Invalid();
             PrepareTimestamps(data);
             var order = result.As(data.ToObject<T>(serializer));
             var matches = orderId.HasValue ? orderId.Value == id : clientOrderId == (string)data["text"];

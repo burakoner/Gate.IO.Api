@@ -15,12 +15,9 @@ internal sealed class GateSavedInstructionConverter : JsonConverter
         if (type == typeof(GateSpotOrderTpsl) && reader.TokenType == JsonToken.Null) return null;
 
         var dates = reader.DateParseHandling;
-        var floats = reader.FloatParseHandling;
         try
         {
             reader.DateParseHandling = DateParseHandling.None;
-            // Trail snapshots write decimal numbers, unlike the string amounts of standard orders.
-            if (type == typeof(GateFuturesTrailOrderRequest)) reader.FloatParseHandling = FloatParseHandling.Decimal;
             var json = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
             if (type == typeof(GateCrossExOrderUpdateRequest))
             {
@@ -50,7 +47,6 @@ internal sealed class GateSavedInstructionConverter : JsonConverter
         finally
         {
             reader.DateParseHandling = dates;
-            reader.FloatParseHandling = floats;
         }
     }
 

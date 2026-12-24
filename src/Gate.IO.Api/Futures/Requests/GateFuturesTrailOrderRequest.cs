@@ -15,13 +15,13 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Amount.
     /// </summary>
-    [JsonProperty("amount", Required = Required.Always)]
+    [JsonProperty("amount", Required = Required.Always), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal Amount { get; set; }
 
     /// <summary>
     /// Gets or sets the Activation Price.
     /// </summary>
-    [JsonProperty("activation_price", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("activation_price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ActivationPrice { get; set; }
 
     /// <summary>

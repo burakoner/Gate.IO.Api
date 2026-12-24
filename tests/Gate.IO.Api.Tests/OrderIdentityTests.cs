@@ -236,7 +236,7 @@ public class OrderIdentityTests
     public async Task Order_validation_does_not_round_decimal_response_values(bool raw)
     {
         const decimal amount = 0.1234567890123456789012345678m;
-        const string row = """{"id":"41","amount":0.1234567890123456789012345678}""";
+        const string row = """{"id":"41","amount":"0.1234567890123456789012345678"}""";
         var timed = row.Replace("{", "{\"create_time\":1514764800.125,");
         using var spot = Client(Handler(timed), raw);
         var order = (await spot.Spot.GetOrderAsync("BTC_USDT", 41)).Data;
@@ -244,6 +244,30 @@ public class OrderIdentityTests
         Assert.Equal(125, order.CreateTime.Millisecond);
         using var trail = Client(Handler("{\"code\":0,\"data\":{\"order\":" + row + "}}"), raw);
         Assert.Equal(amount, (await trail.Futures.USDT.GetTrailOrderAsync(41)).Data.Amount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Ambiguous_amounts_cannot_change_during_reconciliation(bool raw)
+    {
+        const string row = """{"id":"41","amount":0.1234567890123456789012345678}""";
+        using var trail = Client(Handler("{\"code\":0,\"data\":{\"order\":" + row + "}}"), raw);
+        Rejected(await trail.Futures.USDT.GetTrailOrderAsync(41));
+
+        foreach (var json in new[] { row, """{"id":"41","amount":"1,00"}""", """{"id":"41","filled_total":"1e-60"}""" })
+        {
+            var handler = Handler(json);
+            using var client = Client(handler, raw);
+            Rejected(await client.Spot.GetOrderAsync("BTC_USDT", 41));
+            Rejected(await client.Spot.AmendOrderAsync("BTC_USDT", 41, price: 1));
+            Rejected(await client.Spot.CancelOrderAsync("BTC_USDT", 41));
+            Assert.Equal(3, handler.Requests.Count);
+            var batch = Handler("[" + json + "]");
+            using var batchClient = Client(batch, raw);
+            Rejected(await batchClient.Spot.AmendOrdersAsync([new GateSpotAmendRequest { Symbol = "BTC_USDT", OrderId = 41, Price = "1" }]));
+            Assert.Single(batch.Requests);
+        }
     }
 
     [Fact]

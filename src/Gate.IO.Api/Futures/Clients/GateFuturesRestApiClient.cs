@@ -1100,6 +1100,7 @@ public class GateFuturesRestApiClient
             if (field == "order" && (token is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
                 || !GateOrderIdentity.TryRead(row["id"], out long _) || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)))
                 throw new JsonSerializationException();
+            serializer.Converters.Add(new GateInstructionAmountConverter { AllowNull = true });
             var data = token.ToObject<T>(serializer);
             if (data is GateFuturesTrailOrder order)
             {

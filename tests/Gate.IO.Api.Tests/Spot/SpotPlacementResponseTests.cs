@@ -297,6 +297,133 @@ public class SpotPlacementResponseTests
     }
 
     [Theory]
+    [InlineData("amount")]
+    [InlineData("price")]
+    [InlineData("iceberg")]
+    [InlineData("slippage")]
+    [InlineData("left")]
+    [InlineData("filled_amount")]
+    [InlineData("fill_price")]
+    [InlineData("filled_total")]
+    [InlineData("avg_deal_price")]
+    [InlineData("fee")]
+    [InlineData("point_fee")]
+    [InlineData("gt_fee")]
+    [InlineData("gt_maker_fee")]
+    [InlineData("gt_taker_fee")]
+    [InlineData("rebated_fee")]
+    public async Task Financial_fields_reject_localized_lossy_and_unquoted_values(string name)
+    {
+        foreach (var token in new[] { "\"1,00\"", "\"1e-60\"", "\"0.12345678901234567890123456789\"",
+            "\"79228162514264337593543950336\"", "1", "0.1234567890123456789012345678", "true" })
+            await RejectFinancialField("\"" + name + "\":" + token);
+    }
+
+    [Theory]
+    [InlineData("\"amount\":null")]
+    [InlineData("\"filled_total\":null")]
+    [InlineData("\"fee\":\"\"")]
+    [InlineData("\"fee\":\"1\\u0000\"")]
+    [InlineData("\"fee\":\"1\",\"fee\":\"2\"")]
+    [InlineData("\"stop_loss\":{\"trigger_price\":1.234567890123456789012345678999}")]
+    [InlineData("\"stop_loss\":{\"order_price\":\"1,00\"}")]
+    [InlineData("\"stop_profit\":{\"trigger_price\":\"1e-60\"}")]
+    [InlineData("\"stop_profit\":{\"order_price\":true}")]
+    [InlineData("\"stop_profit\":{\"Trigger_Price\":\"1,00\"}")]
+    [InlineData("\"stop_loss\":{\"trigger_price\":\"1\",\"TRIGGER_PRICE\":\"2\"}")]
+    public async Task Invalid_financial_tokens_are_not_replaced_by_defaults(string field)
+        => await RejectFinancialField(field);
+
+    private static async Task RejectFinancialField(string field)
+    {
+        foreach (var raw in new[] { false, true })
+        {
+            var prefix = "{\"id\":1,\"text\":\"t-one\"," + field;
+            var json = prefix + "}";
+            using var client = Client(json, raw, out var handler);
+            var single = await client.Spot.PlaceOrderAsync(Order());
+            Unconfirmed(single, handler, HttpStatusCode.Created, raw, json);
+            Assert.Null(single.Data);
+
+            json = """[{"id":2,"text":"t-two","succeeded":true},""" + prefix + ",\"succeeded\":true}]";
+            using var batchClient = Client(json, raw, out var calls);
+            var batch = await batchClient.Spot.PlaceOrdersAsync([Order(), Order("t-two")]);
+            Unconfirmed(batch, calls, HttpStatusCode.OK, raw, json);
+            Assert.Null(batch.Data);
+        }
+    }
+
+    [Theory]
+    [InlineData("\"amount\":\"0.1\"", false)]
+    [InlineData("\"amount\":\"0.0010000000000000000000000001\"", false)]
+    [InlineData("\"amount\":\"0.1\"", true)]
+    [InlineData("\"price\":\"67000\"", false)]
+    [InlineData("\"price\":\"65000.00000000000000000000001\"", false)]
+    [InlineData("\"price\":\"\"", false)]
+    [InlineData("\"price\":null", false)]
+    public async Task Different_amount_or_unconfirmed_limit_price_keeps_reconciliation_data(string field, bool market)
+    {
+        var order = market ? Order() with { Type = GateSpotOrderType.Market, Price = null } : Order();
+        foreach (var raw in new[] { false, true })
+        {
+            var prefix = "{\"id\":1,\"text\":\"t-one\"," + field;
+            var json = prefix + "}";
+            using var client = Client(json, raw, out var handler);
+            var single = await client.Spot.PlaceOrderAsync(order);
+            Unconfirmed(single, handler, HttpStatusCode.Created, raw, json);
+            Assert.Equal(1, single.Data.OrderId);
+
+            json = """[{"text":"t-two","succeeded":false,"label":"DENIED"},""" + prefix + ",\"succeeded\":true}]";
+            using var batchClient = Client(json, raw, out var calls);
+            var batch = await batchClient.Spot.PlaceOrdersAsync([order, Order("t-two")]);
+            Unconfirmed(batch, calls, HttpStatusCode.OK, raw, json);
+            Assert.False(batch.Data[0].Succeeded);
+            Assert.True(batch.Data[1].Succeeded);
+            Assert.Equal(1, batch.Data[1].Id);
+            Assert.Equal(single.Data.Amount, batch.Data[1].Amount);
+            Assert.Equal(single.Data.Price, batch.Data[1].Price);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Compare_numeric_order_values_not_format_fills_or_protection_levels(bool raw)
+    {
+        const string row = """
+            {"text":"t-one","id":"1","amount":"1e-3","price":"65000.00","filled_total":"0.1234567890123456789012345678",
+             "fill_price":"5.0","avg_deal_price":"64000","point_fee":null,"gt_fee":null,"iceberg":null,"slippage":null,
+             "fee":"-0.0000000000000000000000000001","stop_profit":{"trigger_price":"67000.00","future_field":true},
+             "stop_loss":null}
+            """;
+        var order = Order() with { StopProfit = new GateSpotOrderTpsl { TriggerPrice = "66000" } };
+        var original = order with { };
+        using var client = Client(row, raw, out var handler, sent: () => order.Amount = 2);
+        var single = await client.Spot.PlaceOrderAsync(order);
+        Assert.True(single.Success, single.Error?.ToString());
+        Assert.Equal(0.1234567890123456789012345678m, single.Data.FilledTotal);
+        Assert.Equal(-0.0000000000000000000000000001m, single.Data.Fee);
+        Assert.Equal("67000.00", single.Data.StopProfit.TriggerPrice);
+        Assert.Single(handler.Requests);
+        if (raw) Assert.Equal(row, single.Raw);
+
+        var json = """
+            [{"text":"t-two","succeeded":true,"id":"2","price":"123.4","amount":"2.0"},
+            """ + row.Replace("{\"text\"", "{\"succeeded\":true,\"text\"") + "]";
+        using var batchClient = Client(json, raw, out var calls, sent: () => original.Price = 7);
+        var batch = await batchClient.Spot.PlaceOrdersAsync([original, Order("t-two") with
+        {
+            Type = GateSpotOrderType.Market, Price = null, Side = GateSpotOrderSide.Sell, Amount = 2,
+        }]);
+        Assert.True(batch.Success, batch.Error?.ToString());
+        Assert.Equal(123.4m, batch.Data[0].Price);
+        Assert.Equal(single.Data.FilledTotal, batch.Data[1].FilledTotal);
+        Assert.Equal(single.Data.StopProfit.TriggerPrice, batch.Data[1].StopProfit.TriggerPrice);
+        Assert.Single(calls.Requests);
+        if (raw) Assert.Equal(json, batch.Raw);
+    }
+
+    [Theory]
     [InlineData(GateSpotActionMode.Acknowledge)]
     [InlineData(GateSpotActionMode.Result)]
     [InlineData(GateSpotActionMode.Full)]
@@ -305,7 +432,7 @@ public class SpotPlacementResponseTests
         var json = mode switch
         {
             GateSpotActionMode.Acknowledge => """{"id":"9223372036854775807","text":"t-abc123","amend_text":"test2"}""",
-            GateSpotActionMode.Result => """{"id":12332324,"text":"t-abc123","status":"cancelled","create_time":1548000000.125,"left":"0.0005","filled_total":0.1234567890123456789012345678}""",
+            GateSpotActionMode.Result => """{"id":12332324,"text":"t-abc123","status":"cancelled","create_time":1548000000.125,"left":"0.0005","filled_total":"0.1234567890123456789012345678"}""",
             _ => JsonFixture.Read("Docs/Spot/order.success.json"),
         };
         foreach (var raw in new[] { false, true })

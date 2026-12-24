@@ -13,10 +13,12 @@ public record GateFuturesTrailOrderUpdateRequest
     /// <summary>
     /// Gets or sets the Amount.
     /// </summary>
+    [JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Amount { get; set; }
     /// <summary>
     /// Gets or sets the Activation Price.
     /// </summary>
+    [JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ActivationPrice { get; set; }
     /// <summary>
     /// Gets or sets the Is Greater Than Or Equal.

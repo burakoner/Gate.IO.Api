@@ -530,7 +530,7 @@ public class GateSpotRestApiClient
             var seen = new HashSet<long>();
             foreach (var item in rows)
             {
-                if (item is not JObject row || !ValidPlacementRow(row) || !ValidBatchRow(row)
+                if (item is not JObject row || !PreparePlacementRow(row) || !ValidBatchRow(row)
                     || row["succeeded"]?.Type != JTokenType.Boolean)
                     return InvalidPlacement<List<GateSpotBatchOrder>>(result);
 
@@ -738,7 +738,7 @@ public class GateSpotRestApiClient
         try
         {
             if (!result.Success || GateSensitiveEnvelopeConverter.ReadObject(result, serializer) is not JObject row
-                || !ValidPlacementRow(row)
+                || !PreparePlacementRow(row)
                 || !GateOrderIdentity.TryRead(row["id"], out long _)
                 || row["order_id"] != null || row["succeeded"] != null || row["label"] != null || row["message"] != null)
                 return InvalidPlacement<GateSpotOrder>(result);
@@ -761,14 +761,14 @@ public class GateSpotRestApiClient
         => new(result.Request, result.Response, result.Data, result.Raw,
             new DeserializeError("Spot order identity or submitted terms not confirmed; reconcile before retrying", null));
 
-    private static bool ValidPlacementRow(JObject row)
+    private static bool PreparePlacementRow(JObject row)
         => !GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
             && !row.Properties().Any(p => p.Name.Any(char.IsControl))
             && row["text"]?.Type is null or JTokenType.String or JTokenType.Null
             && row["trade_quote"]?.Type is null or JTokenType.String or JTokenType.Null
             && row["success"] == null && row["code"] == null && row["error"] == null && row["data"] == null
             && ValidPlacementChoices(row)
-            && ValidPlacementNumber(row["amount"]) && ValidPlacementNumber(row["price"], optional: true);
+            && GateSpotOrderNumbers.Prepare(row);
 
     // Validate before binding: MapConverter and Json.NET can turn bad tokens into real choices.
     private static bool ValidPlacementChoices(JObject row)
@@ -786,16 +786,6 @@ public class GateSpotRestApiClient
             && row["rpi_taker_access"]?.Type is null or JTokenType.Boolean
             && row["gt_discount"]?.Type is null or JTokenType.Boolean;
 
-    // Json.NET would accept thousands separators and round over-precise strings during binding.
-    private static bool ValidPlacementNumber(JToken token, bool optional = false)
-    {
-        if (token == null) return true; // Reduced acknowledgements can omit order fields.
-        if (token.Type == JTokenType.Null) return optional;
-        if (token.Type != JTokenType.String) return false;
-        var text = (string)token;
-        return (optional && text == "") || GateFuturesOrderDecimalStringConverter.TryParseExact(text, out decimal _);
-    }
-
     // ACK can omit order details. Never infer a match from CLR enum defaults.
     private static bool MatchesPlacement(JObject row, GateSpotOrderRequest order)
     {
@@ -808,7 +798,10 @@ public class GateSpotRestApiClient
 
         var timeInForce = order.TimeInForce ?? (order.Type == GateSpotOrderType.Market
             ? GateSpotTimeInForce.ImmediateOrCancel : GateSpotTimeInForce.GoodTillCancelled);
-        return Matches("currency_pair", order.Symbol) && Matches("side", MapConverter.GetString(order.Side))
+        // Omission is allowed for ACK. A present limit price must confirm the submitted value.
+        return (row["amount"] == null || (decimal)row["amount"] == order.Amount)
+            && (order.Type != GateSpotOrderType.Limit || row["price"] == null || (decimal?)row["price"] == order.Price)
+            && Matches("currency_pair", order.Symbol) && Matches("side", MapConverter.GetString(order.Side))
             && Matches("type", MapConverter.GetString(order.Type)) && Matches("account", MapConverter.GetString(order.Account))
             && (order.TradeQuote == null || Matches("trade_quote", order.TradeQuote))
             && Matches("time_in_force", MapConverter.GetString(timeInForce))
@@ -1334,7 +1327,7 @@ public class GateSpotRestApiClient
             {
                 if (item is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
                     || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
-                    || !ValidBatchRow(row))
+                    || !ValidBatchRow(row) || !GateSpotOrderNumbers.Prepare(row))
                     return Invalid();
                 GateOrderIdentity.PrepareTimestamps(row);
             }
