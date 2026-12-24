@@ -1,6 +1,7 @@
 namespace Gate.IO.Api.Futures;
 
 /// <summary>BBO order instructions. Unlike standard orders, this endpoint documents integer contract quantities.</summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateFuturesBboOrderRequest
 {
     /// <summary>Futures contract.</summary>

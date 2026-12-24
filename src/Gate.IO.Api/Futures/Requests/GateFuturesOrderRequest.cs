@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Futures;
 /// Standard Futures creation instructions. Saved JSON requires contract, size and price;
 /// explicit numeric values must fit decimal/Int64 exactly rather than being rounded or discarded.
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateFuturesOrderRequest
 {
     /// <summary>

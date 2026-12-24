@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Spot grid creation request
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotSpotGridCreateRequest : GateBotRequestHeaders
 {
     [JsonProperty("strategy_type", Required = Required.Always), JsonConverter(typeof(GateBotEnumConverter<GateBotStrategyType>))]

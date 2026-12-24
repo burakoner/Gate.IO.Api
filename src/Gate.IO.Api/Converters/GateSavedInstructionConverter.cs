@@ -1,32 +1,65 @@
+using Newtonsoft.Json.Serialization;
+
 namespace Gate.IO.Api.Converters;
 
 // Reject ambiguous saved financial instructions before Json.NET can normalize names or values.
 internal sealed class GateSavedInstructionConverter : JsonConverter
 {
     public override bool CanWrite => false;
-    public override bool CanConvert(Type type) => type == typeof(GateLaunchPoolOrderRequest)
-        || type == typeof(GateLaunchPoolRedeemRequest) || type == typeof(GateHodlerAirdropOrderRequest)
-        || type == typeof(GateCandyDropRegisterRequest)
-        || type == typeof(GateEarnStockDualOrderRequest) || type == typeof(GateEarnStockDualRefundRequest)
-        || type == typeof(GateEarnStockDualReinvestUpdateRequest)
-        || type == typeof(GateStockOptionOrderRequest) || type == typeof(GateStockOptionOrderUpdateRequest)
-        || type == typeof(GateStockOptionClosePositionRequest) || type == typeof(GateStockOptionCancelOrdersRequest);
+    public override bool CanConvert(Type type) =>
+        Attribute.GetCustomAttribute(type, typeof(JsonConverterAttribute)) is JsonConverterAttribute attribute
+        && attribute.ConverterType == typeof(GateSavedInstructionConverter);
 
     public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
     {
+        if (type == typeof(GateSpotOrderTpsl) && reader.TokenType == JsonToken.Null) return null;
+
         var dates = reader.DateParseHandling;
+        var floats = reader.FloatParseHandling;
         try
         {
             reader.DateParseHandling = DateParseHandling.None;
+            // Trail snapshots write decimal numbers, unlike the string amounts of standard orders.
+            if (type == typeof(GateFuturesTrailOrderRequest)) reader.FloatParseHandling = FloatParseHandling.Decimal;
             var json = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-            if (json.Properties().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
-                throw new JsonSerializationException("Expected Gate instruction field names");
+            if (type == typeof(GateCrossExOrderUpdateRequest))
+            {
+                // Old snapshots use CLR names. Never choose between two values for the same instruction.
+                RestoreAlias(json, "Quantity", "qty");
+                RestoreAlias(json, "Price", "price");
+            }
+
+            var contract = (JsonObjectContract)serializer.ContractResolver.ResolveContract(type);
+            foreach (var field in json.Properties())
+            {
+                var property = contract.Properties.GetProperty(field.Name, StringComparison.Ordinal);
+                if (property == null || property.Ignored || !property.Writable)
+                    throw new JsonSerializationException("Expected exact Gate instruction field names");
+
+                // An empty object cancels protection. No nonempty input may collapse to it.
+                if (type == typeof(GateSpotOrderTpsl)
+                    && (field.Value.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)field.Value)))
+                    throw new JsonSerializationException("Expected a nonempty Spot TP/SL price string");
+            }
+
             var request = Activator.CreateInstance(type);
             using var input = json.CreateReader();
             serializer.Populate(input, request);
             return request;
         }
-        finally { reader.DateParseHandling = dates; }
+        finally
+        {
+            reader.DateParseHandling = dates;
+            reader.FloatParseHandling = floats;
+        }
+    }
+
+    private static void RestoreAlias(JObject json, string alias, string name)
+    {
+        if (!json.TryGetValue(alias, out var value)) return;
+        if (json.ContainsKey(name)) throw new JsonSerializationException("Conflicting CrossEx amendment fields");
+        json.Remove(alias);
+        json.Add(name, value);
     }
 
     public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer) => throw new NotSupportedException();

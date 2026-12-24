@@ -3,6 +3,7 @@ namespace Gate.IO.Api.Spot;
 /// <summary>
 /// Spot Order Request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateSpotOrderRequest
 {
     /// <summary>

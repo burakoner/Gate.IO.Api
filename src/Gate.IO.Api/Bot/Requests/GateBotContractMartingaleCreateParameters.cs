@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Contract martingale creation parameters
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotContractMartingaleCreateParameters
 {
     /// <summary>

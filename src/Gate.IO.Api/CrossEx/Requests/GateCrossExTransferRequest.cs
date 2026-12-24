@@ -3,6 +3,7 @@ namespace Gate.IO.Api.CrossEx;
 /// <summary>
 /// CrossEx fund transfer request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateCrossExTransferRequest
 {
     /// <summary>

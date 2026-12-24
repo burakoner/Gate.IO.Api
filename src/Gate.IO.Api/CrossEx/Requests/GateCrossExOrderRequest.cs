@@ -3,6 +3,7 @@ namespace Gate.IO.Api.CrossEx;
 /// <summary>
 /// CrossEx order request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateCrossExOrderRequest
 {
     /// <summary>

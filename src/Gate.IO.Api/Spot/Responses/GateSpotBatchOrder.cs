@@ -258,12 +258,12 @@ public record GateSpotBatchOrder
     /// <summary>
     /// Take-profit settings for the limit order.
     /// </summary>
-    [JsonProperty("stop_profit")]
+    [JsonProperty("stop_profit"), JsonConverter(typeof(GateSpotOrderTpslResponseConverter))]
     public GateSpotOrderTpsl StopProfit { get; set; }
 
     /// <summary>
     /// Stop-loss settings for the limit order.
     /// </summary>
-    [JsonProperty("stop_loss")]
+    [JsonProperty("stop_loss"), JsonConverter(typeof(GateSpotOrderTpslResponseConverter))]
     public GateSpotOrderTpsl StopLoss { get; set; }
 }

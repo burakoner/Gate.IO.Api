@@ -3,6 +3,7 @@ namespace Gate.IO.Api.Futures;
 /// <summary>
 /// Futures trail order request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateFuturesTrailOrderRequest
 {
     /// <summary>

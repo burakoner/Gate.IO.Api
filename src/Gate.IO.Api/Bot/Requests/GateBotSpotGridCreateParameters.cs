@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Spot grid creation parameters
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotSpotGridCreateParameters
 {
     /// <summary>

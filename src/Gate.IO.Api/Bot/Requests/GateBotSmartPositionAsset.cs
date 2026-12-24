@@ -2,6 +2,7 @@ namespace Gate.IO.Api.Bot;
 
 /// <summary>One portfolio member.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotSmartPositionAsset
 {
     /// <summary>Asset symbol.</summary>

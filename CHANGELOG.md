@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 29, CR-01 and CR-02)
+  - Reject duplicate and unrecognized saved instruction fields across the reviewed Bot, CrossEx, Futures and Spot requests. Preserve valid CrossEx aliases and the precision of saved Futures trail quantities.
+  - [Spot migration](README.md#reading-saved-instructions-safely): malformed protection settings no longer become cancellations. Valid saved amendment IDs are now restored. Check old targets before reuse and quote amendment amounts and prices. Additional fields in order responses remain supported.
+  - No public signature or package version changes. Release build clean; 2,964 offline tests passed. [Ten release findings remain](EXECUTION_PLAN.md#remaining-release-work).
+
 - Unreleased - 24 December 2026 (development turn 28, Stock and catch-up review)
   - Reconciled the five [v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog) endpoints with [Stock](https://www.gate.com/docs/developers/apiv4/en/stock/). Added overnight status and unknown status/permission handling without losing open orders. Require exact decimal strings, actual lists and an unambiguous placement ID.
   - [Stock callers](README.md#stock-trading): check the 30-character client ID limit, whitespace rules, market price rejection and stricter query filters. Existing public signatures are unchanged.

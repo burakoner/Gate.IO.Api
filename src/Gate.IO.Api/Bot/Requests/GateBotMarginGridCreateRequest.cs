@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Margin grid creation request
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotMarginGridCreateRequest : GateBotRequestHeaders
 {
     [JsonProperty("strategy_type", Required = Required.Always), JsonConverter(typeof(GateBotEnumConverter<GateBotStrategyType>))]

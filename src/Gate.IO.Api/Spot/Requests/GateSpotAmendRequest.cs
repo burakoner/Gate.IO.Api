@@ -3,6 +3,7 @@ namespace Gate.IO.Api.Spot;
 /// <summary>
 /// Spot Amend Order Request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateSpotAmendRequest
 {
     /// <summary>
@@ -12,30 +13,53 @@ public record GateSpotAmendRequest
     public string Symbol { get; set; }
 
     /// <summary>
-    /// Order Id
+    /// Positive exchange order ID. Specify this or ClientOrderId, never both.
     /// </summary>
     [JsonIgnore]
     public long? OrderId { get; set; }
 
     /// <summary>
-    /// Client  Order Id
+    /// Custom t- order ID. Saved amendments restore this separately from numeric IDs.
     /// </summary>
     [JsonIgnore]
     public string ClientOrderId { get; set; }
 
-    [JsonProperty("order_id", NullValueHandling = NullValueHandling.Ignore)]
-    private string OrderIdValue => OrderId?.ToString(CultureInfo.InvariantCulture) ?? ClientOrderId;
+    internal static bool IsClientOrderId(string value) => Regex.IsMatch(value, @"\At-[A-Za-z0-9_.-]{0,28}\z");
+
+    [JsonProperty("order_id", NullValueHandling = NullValueHandling.Ignore, Required = Required.DisallowNull)]
+    [JsonConverter(typeof(GateStrictValueConverter))]
+    private string OrderIdValue
+    {
+        get
+        {
+            // Do not turn two targets or a numeric client ID into a valid saved exchange ID.
+            var hasClientId = !string.IsNullOrEmpty(ClientOrderId);
+            if (OrderId <= 0 || (hasClientId && (OrderId.HasValue || !IsClientOrderId(ClientOrderId))))
+                throw new JsonSerializationException("Invalid or ambiguous Spot amendment target");
+            return hasClientId ? ClientOrderId : OrderId?.ToString(CultureInfo.InvariantCulture);
+        }
+        set
+        {
+            if (long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
+                && value.IndexOf('\0') < 0)
+                OrderId = id;
+            else if (IsClientOrderId(value))
+                ClientOrderId = value;
+            else
+                throw new JsonSerializationException("Expected a positive Spot order ID or valid t- client ID");
+        }
+    }
 
     /// <summary>
     /// Amount
     /// </summary>
-    [JsonProperty("amount", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("amount", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Amount { get; set; }
 
     /// <summary>
     /// Price
     /// </summary>
-    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string Price { get; set; }
 
     /// <summary>

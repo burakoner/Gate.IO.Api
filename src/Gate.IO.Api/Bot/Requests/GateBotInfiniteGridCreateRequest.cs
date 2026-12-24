@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Infinite grid creation request
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotInfiniteGridCreateRequest : GateBotRequestHeaders
 {
     [JsonProperty("strategy_type", Required = Required.Always), JsonConverter(typeof(GateBotEnumConverter<GateBotStrategyType>))]

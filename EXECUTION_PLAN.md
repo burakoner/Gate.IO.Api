@@ -2,7 +2,24 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 28, 24 December 2026
+## Current turn — 29, 24 December 2026
+
+Pre-release review of the catch-up through v4.106.201: **NO-GO**. Two of twelve findings addressed; ten remain. No new endpoint release, package version change or live certification.
+
+- **CR-01 — saved instruction ambiguity.** Reproduced [Bot stop](https://www.gate.com/docs/developers/apiv4/en/bot/#terminate-a-single-running-policy) mode changes, [CrossEx prediction](https://www.gate.com/docs/developers/crossex/en/#place-a-prediction-market-order) side reversal and [Spot](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) Simple Earn consent changes. Enforce exact writable fields and reject duplicates on original JSON, including [Bot portfolio members](https://www.gate.com/docs/developers/apiv4/en/bot/#create-rebalance-bot), CrossEx [orders](https://www.gate.com/docs/developers/apiv4/en/crossex/#create-order), [amendments](https://www.gate.com/docs/developers/apiv4/en/crossex/#modify-order) and transfers. Keep exact headers and unambiguous historical amendment aliases.
+- Reproduced the same issue on Futures [RPI consent](https://www.gate.com/docs/developers/apiv4/en/futures/#place-futures-order), [BBO direction](https://www.gate.com/docs/developers/apiv4/en/futures/#level-based-bbo-contract-order-placement) and [trail activation source](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order). Extended the fix with user approval. Preserve existing trail decimal snapshots without a Double conversion. This does not certify arbitrary precision beyond decimal.
+- **CR-02 — unintended protection cancellation.** A misspelled nonempty side became `{}`. Reject malformed TP/SL settings without requiring both prices; preserve explicit cancellation, unchanged null/omission and extensible order responses. With user approval, restore valid numeric or custom IDs, reject ambiguous targets on save and require strings for saved amendment amounts/prices. See [migration and limits](README.md#reading-saved-instructions-safely).
+
+Verification: Release solution built with zero warnings/errors, both library targets and examples compiled. 2,964 offline tests passed, including 49 new cases. Checked signed Spot PATCH and batch POST with dummy credentials and a recording handler. No PublicIntegration, LiveCapture, live financial operations, publication or push.
+
+### Remaining release work
+
+- Turn 30: CR-03 P2P upload destination and CR-05 OTC merchant identity.
+- Turn 31: CR-04 order identity checks (Futures, Spot, CrossEx and Stock deals) and CR-11 TradFi identities.
+- Turn 32: CR-08 ambiguous responses in raw/streamed modes, CR-09 missing Stock lists, CR-10 conflicting Stock financing and Stock Options acknowledgements. Review turns 29–32, docs and remaining scope before proceeding.
+- Turns 33–35: CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts, then CR-12 TradFi protection policy with user decision. Reassess the release against current references and rerun verification before any version or publication decision.
+
+## Development turn 28, 24 December 2026
 
 [Gate v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog) closes the outstanding indexed work: **42 of 42 published entries after 4.106.144 through 4.106.201 addressed**. The index jumps from 199 to 201. Unlisted numbers are not independently verified releases. The package is still 4.106.144; this is not a release or live certification.
 
@@ -146,7 +163,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 28. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release verification is separate.
+- Current catch-up development turn: 29. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 32.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

@@ -2,7 +2,9 @@ namespace Gate.IO.Api.Spot;
 
 /// <summary>
 /// Take-profit or stop-loss settings for a spot limit order. On amendment, an empty object cancels that side and null leaves it unchanged.
+/// Saved JSON accepts only trigger_price and order_price, each a nonempty string when present.
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateSpotOrderTpsl
 {
     /// <summary>

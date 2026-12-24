@@ -1,6 +1,7 @@
 namespace Gate.IO.Api.CrossEx;
 
 /// <summary>Prediction order. Supply the complete symbol and verify current size, lot, tick and minimum value rules.</summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateCrossExPredictionOrderRequest
 {
     /// <summary>Market symbol.</summary>

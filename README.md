@@ -101,6 +101,14 @@ The [execution plan](EXECUTION_PLAN.md) records work on all 42 entries published
 - **Stock and rates:** `SetMarginFeatureAsync` changes financing settings and must be explicitly invoked. Empty borrowing rates are unavailable, not zero. Mode 5 means trading is suspended. Use `GetOrderDealsAsync` and `GetBalanceRecordsAsync` for fills and ledger entries. Both hourly lending estimates accept 1–10 currency names. Unified returns null for a missing rate represented by an empty string.
 - **P2P and Flash Swap:** `PreUploadChatFileAsync` returns temporary signed form credentials, not confirmation of an upload. Keep all fields secret. Submit the form separately without Gate credentials and use the file key only after success. Legacy direct upload is deprecated. `FlashSwap.GetCurrencyPairsAsync` is a public V1 limits query, not an order.
 
+### Reading saved instructions safely
+
+Use Newtonsoft.Json directly on the original JSON, for example `JsonConvert.DeserializeObject<GateSpotAmendRequest>(json)`. Do not first parse into a dictionary or a default `JObject`: they can already have discarded duplicate names. `PopulateObject` on an existing instance bypasses the root converter. On a JSON error, check the original instruction with its owner; do not strip fields and resubmit.
+
+- Use exact Gate names. Duplicate, mis-cased and unknown fields fail for Bot creates/stops (including parameters, options and members), CrossEx orders, prediction orders, amendments and transfers, Futures standard/BBO/trail creates, and Spot orders and amendments. Bot headers retain their exact mixed-case names. CrossEx amendments still read legacy `Quantity` and `Price`, but never alongside `qty` and `price` for the same value.
+- **Review old Spot amendments before replay.** Previously `order_id` could be lost on load; a valid saved target is now usable. Verify it against the original order, especially if an old writer could have combined two IDs. Use one positive numeric ID string (read as `long`) or one valid `t-` client ID. Supply `amount` and `price` as strings when present. No replay happens automatically.
+- For [single](https://www.gate.com/docs/developers/apiv4/en/spot/#amend-single-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-modification-of-orders) amendments, omit a protection side or use `null` to leave it unchanged. `"stop_loss":{}` **cancels the stop loss**. A nonempty side accepts only `trigger_price` and/or `order_price` as nonblank strings. For example, `"stop_profit":{"trigger_price":"2510.00"}` supplies a trigger; `triggerPrice` is rejected. Spot order responses still tolerate additional TP/SL fields.
+
 ## LaunchPool, HODLer Airdrop and CandyDrop
 
 Use `api.Launch` for [Gate's Launch endpoints](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md). Discovery is unsigned even if credentials are configured:

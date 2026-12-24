@@ -2,6 +2,7 @@ namespace Gate.IO.Api.Bot;
 
 /// <summary>Set exactly one of Period and Threshold.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotSmartPositionCreateParameters
 {
     /// <summary>Total initial investment.</summary>

@@ -2,6 +2,7 @@ namespace Gate.IO.Api.Bot;
 
 /// <summary>One limit exit for the whole smart position, with no automatic market fallback.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotStopOptions
 {
     /// <summary>One product-supported price expression, passed through as supplied.</summary>

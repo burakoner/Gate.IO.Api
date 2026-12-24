@@ -2,6 +2,7 @@ namespace Gate.IO.Api.Bot;
 
 /// <summary>Create a multi-member strategy without a top-level market.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotFuturesComboCreateRequest : GateBotRequestHeaders
 {
     [JsonProperty("strategy_type", Required = Required.Always), JsonConverter(typeof(GateBotEnumConverter<GateBotStrategyType>))]

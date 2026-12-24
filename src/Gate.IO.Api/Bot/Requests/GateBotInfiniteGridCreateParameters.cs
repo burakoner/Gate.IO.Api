@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Infinite grid creation parameters
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotInfiniteGridCreateParameters
 {
     /// <summary>

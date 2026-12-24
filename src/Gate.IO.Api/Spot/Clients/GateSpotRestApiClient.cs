@@ -53,7 +53,7 @@ public class GateSpotRestApiClient
         if (orderId.HasValue == !string.IsNullOrEmpty(clientOrderId) || orderId <= 0)
             throw new ArgumentException("Specify either a positive order ID or a custom order ID.");
         if (orderId.HasValue) return orderId.Value.ToString(CultureInfo.InvariantCulture);
-        if (!Regex.IsMatch(clientOrderId, @"\At-[A-Za-z0-9_.-]{0,28}\z"))
+        if (!GateSpotAmendRequest.IsClientOrderId(clientOrderId))
             throw new ArgumentException("Invalid custom order ID", nameof(clientOrderId));
         return clientOrderId;
     }

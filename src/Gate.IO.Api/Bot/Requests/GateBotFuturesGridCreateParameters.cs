@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Futures grid creation parameters
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotFuturesGridCreateParameters : GateBotMarginGridCreateParameters
 {
 }

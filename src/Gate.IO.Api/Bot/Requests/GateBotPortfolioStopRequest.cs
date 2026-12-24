@@ -4,6 +4,7 @@ namespace Gate.IO.Api.Bot;
 /// Bot strategy stop request
 /// </summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateBotPortfolioStopRequest : GateBotRequestHeaders
 {
     /// <summary>
