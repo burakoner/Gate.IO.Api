@@ -131,7 +131,7 @@ public class OtcRequestConstructionTests
             EndTime = end,
             Status = "PROCESSING",
         });
-        var detail = await client.Otc.GetFiatOrderAsync("41");
+        var detail = await client.Otc.GetFiatOrderAsync("265");
 
         Assert.True(quote.Success, quote.Error?.ToString());
         Assert.True(fiatOrder.Success, fiatOrder.Error?.ToString());
@@ -267,7 +267,7 @@ public class OtcRequestConstructionTests
 
         var detailQuery = ParseQuery(handler.Requests[14].RequestUri);
         Assert.Equal("/api/v4/otc/order/detail", handler.Requests[14].RequestUri.AbsolutePath);
-        Assert.Equal("41", detailQuery["order_id"]);
+        Assert.Equal("265", detailQuery["order_id"]);
         Assert.All(handler.Requests, AssertSignedHeaders);
     }
 

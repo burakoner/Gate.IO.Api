@@ -194,7 +194,9 @@ public class DecemberContractTests
     [Fact]
     public async Task Otc_lookup_prevents_ambiguous_or_offline_merchant_queries()
     {
-        var handler = Handler(JsonFixture.Read("Docs/Otc/fiat_order_detail.success.json"));
+        var response = JsonFixture.Parse("Docs/Otc/fiat_order_detail.success.json");
+        response["data"]!["merchant_order_id"] = "Fiat_1.a";
+        var handler = Handler(response.ToString());
         using var client = Client(handler);
         await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Otc.GetStableCoinOrderAsync());
         await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Otc.GetStableCoinOrderAsync(4, "SC-82"));

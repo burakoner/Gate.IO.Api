@@ -31,8 +31,7 @@ public partial class GateOtcRestApiClient
             return result.AsError<T>(new DeserializeError(diagnostic, null));
         if (result.Error is ServerError && !string.IsNullOrEmpty(result.Raw))
         {
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            if (serializer.Deserialize<JToken>(reader) is JObject envelope && envelope["code"]?.Type == JTokenType.Integer
+            if (GateSensitiveEnvelopeConverter.ReadObject(result, serializer) is JObject envelope && envelope["code"]?.Type == JTokenType.Integer
                 && int.TryParse(envelope["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code) && code != 0)
                 return result.AsError<T>(new ServerError(code,
                     envelope["message"]?.Type == JTokenType.String ? (string)envelope["message"] : "OTC request rejected", result.Error.Data));
@@ -42,26 +41,45 @@ public partial class GateOtcRestApiClient
 
     private static void ValidateMerchantOrderId(string merchantOrderId)
     {
-        if (merchantOrderId != null && !Regex.IsMatch(merchantOrderId, @"\A[A-Za-z0-9_.-]{1,64}\z"))
+        if (merchantOrderId != null && !IsMerchantOrderId(merchantOrderId))
             throw new ArgumentException("Expected 1–64 ASCII letters, digits, periods, underscores or hyphens", nameof(merchantOrderId));
+    }
+
+    private static bool IsMerchantOrderId(string id) => Regex.IsMatch(id, @"\A[A-Za-z0-9_.-]{1,64}\z");
+
+    private static bool PositiveOrderId(JToken token, out long id)
+    {
+        id = 0;
+        if (token?.Type is not (JTokenType.Integer or JTokenType.String)) return false;
+        var value = token.ToString();
+        return value.All(c => c >= '0' && c <= '9')
+            && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
+    }
+
+    private static bool MatchesOrderDetail(JObject data, ParameterCollection query, bool stable)
+    {
+        if (GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)) return false;
+        var merchant = data["merchant_order_id"];
+        if (merchant != null && (merchant.Type != JTokenType.String || !IsMerchantOrderId((string)merchant))) return false;
+        if (query.TryGetValue("merchant_order_id", out var reference)
+            && !string.Equals((string)reference, (string)merchant, StringComparison.Ordinal)) return false;
+
+        var byPlatformId = query.TryGetValue("order_id", out var requested);
+        if (stable)
+            return PositiveOrderId(data["id"], out var id) && (!byPlatformId || requested is long expected && id == expected);
+        return data["order_id"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)data["order_id"])
+            && (!byPlatformId || string.Equals((string)data["order_id"], requested as string, StringComparison.Ordinal));
     }
 
     private async Task<RestCallResult<T>> SendOtcQueryAsync<T>(string endpoint, ParameterCollection query, CancellationToken ct,
         bool requireTimestamp = false) where T : class
     {
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, endpoint), HttpMethod.Get, ct, true,
             queryParameters: query, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success) return AsSensitiveOtcFailure<T>(result, serializer, "Invalid OTC query response");
-        var token = result.Data;
-        if (!string.IsNullOrEmpty(result.Raw))
-        {
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            token = serializer.Deserialize<JToken>(reader);
-        }
-
-        if (token is not JObject root || root["code"]?.Type != JTokenType.Integer
+        var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+        if (root == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(root) || root["code"]?.Type != JTokenType.Integer
             || !int.TryParse(root["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
             return result.AsError<T>(new DeserializeError("Missing OTC business code", null));
         var message = root["message"]?.Type == JTokenType.String ? (string)root["message"] : null;
@@ -72,6 +90,9 @@ public partial class GateOtcRestApiClient
                 || (requireTimestamp && (root["timestamp"]?.Type != JTokenType.Integer || !long.TryParse(root["timestamp"].ToString(), out var timestamp)))
                 || (data["lists"] is JArray items && items.Any(item => item.Type != JTokenType.Object)))
                 throw new JsonSerializationException();
+            if ((typeof(T) == typeof(GateOtcFiatOrderDetail) || typeof(T) == typeof(GateOtcStableCoinOrderDetail))
+                && !MatchesOrderDetail(data, query, typeof(T) == typeof(GateOtcStableCoinOrderDetail)))
+                return result.AsError<T>(new DeserializeError("OTC order identity not confirmed", null));
             return result.As(data.ToObject<T>(serializer));
         }
         catch (JsonException) { return result.AsError<T>(new DeserializeError("Invalid OTC query response", null)); }
@@ -80,19 +101,13 @@ public partial class GateOtcRestApiClient
     private async Task<RestCallResult<GateOtcActionResult>> SendOtcActionRequestAsync(
         string endpoint, ParameterCollection body, CancellationToken ct, bool orderCreation = false)
     {
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, endpoint), HttpMethod.Post, ct,
             true, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)
             return AsSensitiveOtcFailure<GateOtcActionResult>(result, serializer, "Invalid OTC action acknowledgement");
-        var token = result.Data;
-        if (!string.IsNullOrEmpty(result.Raw))
-        {
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            token = serializer.Deserialize<JToken>(reader);
-        }
-        if (token is not JObject envelope || envelope["code"]?.Type != JTokenType.Integer
+        var envelope = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+        if (envelope == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(envelope) || envelope["code"]?.Type != JTokenType.Integer
             || !int.TryParse(envelope["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
             return result.AsError<GateOtcActionResult>(new DeserializeError("OTC action acknowledgement requires an integer business code", null));
         var message = envelope["message"]?.Type == JTokenType.String ? (string)envelope["message"] : null;
@@ -103,17 +118,41 @@ public partial class GateOtcRestApiClient
             return result.AsError<GateOtcActionResult>(new DeserializeError("OTC action acknowledgement requires a message and integer timestamp", null));
         try
         {
-            if (!orderCreation) envelope.Remove("data");
-            // Gate specifies Unix seconds on creation. Preserve the legacy DateTime view for other actions.
-            return result.As(orderCreation
-                ? new GateOtcActionResult
+            if (!orderCreation)
+            {
+                envelope.Remove("data");
+                return result.As(envelope.ToObject<GateOtcActionResult>(serializer));
+            }
+
+            // An order may have been placed even when its merchant reference cannot be confirmed.
+            var action = new GateOtcActionResult
+            {
+                Code = code,
+                Message = message,
+                Timestamp = DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime,
+            };
+            body.TryGetValue("merchant_order_id", out var sent);
+            if (envelope["data"] is JToken token && token.Type != JTokenType.Null)
+            {
+                if (token is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)
+                    || !PositiveOrderId(data["order_id"], out var id))
+                    throw new JsonSerializationException();
+
+                var merchant = data["merchant_order_id"];
+                if (merchant != null && (merchant.Type != JTokenType.String || !IsMerchantOrderId((string)merchant)))
                 {
-                    Code = code,
-                    Message = message,
-                    Timestamp = DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime,
-                    Data = envelope["data"]?.ToObject<GateOtcOrderCreationData>(serializer),
+                    action.Data = new GateOtcOrderCreationData { OrderId = id };
+                    return Unconfirmed();
                 }
-                : envelope.ToObject<GateOtcActionResult>(serializer));
+                action.Data = data.ToObject<GateOtcOrderCreationData>(serializer);
+            }
+            if (!string.Equals((string)sent, action.Data?.MerchantOrderId, StringComparison.Ordinal))
+                return Unconfirmed();
+            return result.As(action);
+
+            RestCallResult<GateOtcActionResult> Unconfirmed() => new(result.Request, result.Response,
+                action.Data == null ? null : action, result.Raw,
+                new DeserializeError("OTC merchant reference not confirmed; reconcile the original order before retrying", null));
         }
         catch (JsonException) { return result.AsError<GateOtcActionResult>(new DeserializeError("Invalid OTC action acknowledgement", null)); }
         catch (ArgumentOutOfRangeException) { return result.AsError<GateOtcActionResult>(new DeserializeError("OTC action timestamp is outside the legacy date range", null)); }

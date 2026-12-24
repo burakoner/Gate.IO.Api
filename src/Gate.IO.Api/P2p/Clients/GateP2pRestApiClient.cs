@@ -834,33 +834,45 @@ public class GateP2pRestApiClient
         if (contentType is not ("image/jpeg" or "image/jpg" or "image/png" or "image/webp" or "video/mp4"))
             throw new ArgumentException("Unsupported P2P chat content type", nameof(contentType));
         var parameters = new ParameterCollection { { "content_type", contentType } };
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, p2p, "merchant/chat/pre_upload_chat_file"),
-            HttpMethod.Post, ct, true, bodyParameters: parameters, deserializer: serializer);
+            HttpMethod.Post, ct, true, bodyParameters: parameters, deserializer: serializer).ConfigureAwait(false);
+        RestCallResult<GateP2pChatPreUpload> Invalid() =>
+            result.AsError<GateP2pChatPreUpload>(new DeserializeError("Invalid P2P upload credentials", null));
         if (!result.Success)
-            return result.Error is DeserializeError
-                ? result.AsError<GateP2pChatPreUpload>(new DeserializeError("Invalid P2P upload credentials", null))
-                : result.As<GateP2pChatPreUpload>(default);
-        try
         {
-            var token = result.Data;
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-                token = serializer.Deserialize<JToken>(reader);
-            }
-            if (token is not JObject root || root["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
-                throw new JsonSerializationException();
-            if (code != 0) return result.AsError<GateP2pChatPreUpload>(new ServerError(code, "Chat pre-upload rejected"));
-            if (root["data"] is not JObject data || data["url"]?.Type != JTokenType.String || data["file_key"]?.Type != JTokenType.String
-                || string.IsNullOrWhiteSpace((string)data["file_key"]) || !Uri.TryCreate((string)data["url"], UriKind.Absolute, out var url)
-                || url.Scheme != Uri.UriSchemeHttps || data["fields"] is not JObject fields || !fields.HasValues
-                || fields.Properties().Any(x => x.Value.Type != JTokenType.String))
-                throw new JsonSerializationException();
-            return result.As(data.ToObject<GateP2pChatPreUpload>(serializer));
+            if (result.Error is DeserializeError) return Invalid();
+            // Server errors may contain the entire signed form.
+            if (result.Error is ServerError)
+                return result.AsError<GateP2pChatPreUpload>(new ServerError("Chat pre-upload rejected"));
+            return result.As<GateP2pChatPreUpload>(null);
         }
-        catch (JsonException) { return result.AsError<GateP2pChatPreUpload>(new DeserializeError("Invalid P2P upload credentials", null)); }
+
+        var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+        if (root == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(root)
+            || root["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
+            return Invalid();
+        if (code != 0) return result.AsError<GateP2pChatPreUpload>(new ServerError(code, "Chat pre-upload rejected"));
+        if (root["data"] is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)
+            || data["url"]?.Type != JTokenType.String || !ValidUploadUrl((string)data["url"])
+            || data["file_key"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)data["file_key"])
+            || data["fields"] is not JObject fields || !fields.HasValues
+            || fields.Properties().Any(p => p.Value.Type != JTokenType.String))
+            return Invalid();
+
+        return result.As(new GateP2pChatPreUpload
+        {
+            Url = (string)data["url"],
+            FileKey = (string)data["file_key"],
+            Fields = fields.Properties().ToDictionary(p => p.Name, p => (string)p.Value, StringComparer.Ordinal),
+        });
     }
+
+    // Uri.UserInfo alone cannot distinguish an empty user name (https://@host) from no credentials.
+    private static bool ValidUploadUrl(string value)
+        => Uri.TryCreate(value, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps
+            && url.IsWellFormedOriginalString() && !value.Any(c => char.IsWhiteSpace(c) || char.IsControl(c) || c == '\\' || c == '#')
+            && !Regex.IsMatch(value, @"\A[^:]+://[^/?]*@");
 
     /// <summary>
     /// Upload P2P chat file

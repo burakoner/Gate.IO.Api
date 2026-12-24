@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 30, CR-03 and CR-05)
+  - [P2P chat pre-upload](https://www.gate.com/docs/developers/apiv4/en/p2p/#pre-upload-chat-file) returns only the checked HTTPS destination and opaque form values. Reject conflicting fields; keep signed payloads out of server and parsing errors.
+  - [OTC order recovery](README.md#otc-fiat-order-creation): require exact merchant confirmation and verify the requested identity in both detail APIs. A failed creation can carry the returned order ID for reconciliation. Never assume it is safe to resubmit.
+  - Release build clean; 3,022 offline tests passed. No public signature or version change. [Eight findings remain](EXECUTION_PLAN.md#remaining-release-work).
+
 - Unreleased - 24 December 2026 (development turn 29, CR-01 and CR-02)
   - Reject duplicate and unrecognized saved instruction fields across the reviewed Bot, CrossEx, Futures and Spot requests. Preserve valid CrossEx aliases and the precision of saved Futures trail quantities.
   - [Spot migration](README.md#reading-saved-instructions-safely): malformed protection settings no longer become cancellations. Valid saved amendment IDs are now restored. Check old targets before reuse and quote amendment amounts and prices. Additional fields in order responses remain supported.

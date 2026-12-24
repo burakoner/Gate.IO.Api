@@ -2,7 +2,22 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 29, 24 December 2026
+## Current turn — 30, 24 December 2026
+
+Pre-release review through v4.106.201: **NO-GO**. Four of twelve findings addressed; eight remain.
+
+- **CR-03 — [P2P chat pre-upload](https://www.gate.com/docs/developers/apiv4/en/p2p/#pre-upload-chat-file).** Reproduced a validated HTTPS URL being overwritten by a second, differently cased field. Return the validated values directly, reject duplicate/ambiguous responses, preserve signed field names and strings and omit form contents from parser and HTTP server errors. Enforce unambiguous HTTPS syntax without assuming a bucket allowlist. No file transfer, host ownership check or chat message.
+- **CR-05 — OTC identity.** Checked [fiat creation](https://www.gate.com/docs/developers/apiv4/en/otc/#create-fiat-order), [stablecoin creation](https://www.gate.com/docs/developers/apiv4/en/otc/#create-stablecoin-order), [fiat details](https://www.gate.com/docs/developers/apiv4/en/otc/#fiat-order-details) and [stablecoin details](https://www.gate.com/docs/developers/apiv4/en/otc/#stablecoin-order-details). Require exact merchant confirmation when requested, retain a safely parsed creation ID for reconciliation and withhold unverified typed details. Preserve reference-free acknowledgements, string fiat detail IDs and positive Int64 IDs including digit strings. Corrected two existing success tests that accepted unrelated or missing identities. [Recovery guidance](README.md#otc-fiat-order-creation).
+
+Verification: 58 new cases passed across both RawResponse modes, including duplicate fields, conflicting acknowledgements, business errors and no automatic replay. Release solution built with zero warnings/errors; all 3,022 offline tests passed. Examples compiled only. No PublicIntegration, LiveCapture, live operations, package version change, publication or push.
+
+### Remaining release work
+
+- Turn 31: CR-04 order identity checks (Futures, Spot, CrossEx and Stock deals) and CR-11 TradFi identities.
+- Turn 32: CR-08 ambiguous responses in raw/streamed modes, CR-09 missing Stock lists, CR-10 conflicting Stock financing and Stock Options acknowledgements. Review turns 29–32, docs and remaining scope before proceeding.
+- Turns 33–35: CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts, then CR-12 TradFi protection policy with user decision. Reassess the release against current references and rerun verification before any version or publication decision.
+
+## Development turn 29, 24 December 2026
 
 Pre-release review of the catch-up through v4.106.201: **NO-GO**. Two of twelve findings addressed; ten remain. No new endpoint release, package version change or live certification.
 
@@ -11,13 +26,6 @@ Pre-release review of the catch-up through v4.106.201: **NO-GO**. Two of twelve 
 - **CR-02 — unintended protection cancellation.** A misspelled nonempty side became `{}`. Reject malformed TP/SL settings without requiring both prices; preserve explicit cancellation, unchanged null/omission and extensible order responses. With user approval, restore valid numeric or custom IDs, reject ambiguous targets on save and require strings for saved amendment amounts/prices. See [migration and limits](README.md#reading-saved-instructions-safely).
 
 Verification: Release solution built with zero warnings/errors, both library targets and examples compiled. 2,964 offline tests passed, including 49 new cases. Checked signed Spot PATCH and batch POST with dummy credentials and a recording handler. No PublicIntegration, LiveCapture, live financial operations, publication or push.
-
-### Remaining release work
-
-- Turn 30: CR-03 P2P upload destination and CR-05 OTC merchant identity.
-- Turn 31: CR-04 order identity checks (Futures, Spot, CrossEx and Stock deals) and CR-11 TradFi identities.
-- Turn 32: CR-08 ambiguous responses in raw/streamed modes, CR-09 missing Stock lists, CR-10 conflicting Stock financing and Stock Options acknowledgements. Review turns 29–32, docs and remaining scope before proceeding.
-- Turns 33–35: CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts, then CR-12 TradFi protection policy with user decision. Reassess the release against current references and rerun verification before any version or publication decision.
 
 ## Development turn 28, 24 December 2026
 
@@ -163,7 +171,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 29. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 32.
+- Current catch-up development turn: 30. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 32.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

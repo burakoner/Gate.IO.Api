@@ -26,7 +26,10 @@ public record GateOtcActionResult
     [JsonConverter(typeof(DateTimeConverter))]
     public DateTime Timestamp { get; set; }
 
-    /// <summary>Order creation data, when returned by Gate.</summary>
+    /// <summary>
+    /// Order creation data, when returned by Gate. On a merchant mismatch a failed call may retain
+    /// the returned identity for reconciliation only. Check the call's Success before using it.
+    /// </summary>
     [JsonProperty("data", NullValueHandling = NullValueHandling.Ignore)]
     public GateOtcOrderCreationData Data { get; set; }
 }
