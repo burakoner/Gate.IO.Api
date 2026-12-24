@@ -28,7 +28,7 @@ public record GateEarnStockDualPlan
     public decimal? ExercisePrice { get; set; }
 
     /// <summary>Settlement time.</summary>
-    [JsonProperty("delivery_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("delivery_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? DeliveryTime { get; set; }
 
     /// <summary>Annual Yield.</summary>
@@ -40,11 +40,11 @@ public record GateEarnStockDualPlan
     public decimal? MinAmount { get; set; }
 
     /// <summary>Start Time.</summary>
-    [JsonProperty("start_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("start_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? StartTime { get; set; }
 
     /// <summary>End time.</summary>
-    [JsonProperty("end_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("end_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? EndTime { get; set; }
 
     /// <summary>Current plan status.</summary>

@@ -18,6 +18,7 @@ global using Gate.IO.Api.Earn;
 global using Gate.IO.Api.EarnUni;
 global using Gate.IO.Api.Futures;
 global using Gate.IO.Api.Helpers;
+global using Gate.IO.Api.Launch;
 global using Gate.IO.Api.Margin;
 global using Gate.IO.Api.MultiCollateralLoan;
 global using Gate.IO.Api.Options;

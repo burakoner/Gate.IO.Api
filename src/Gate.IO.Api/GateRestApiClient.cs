@@ -87,6 +87,9 @@ public class GateRestApiClient : RestApiClient
     /// </summary>
     public GateEarnRestApiClient Earn { get; }
 
+    /// <summary>LaunchPool, HODLer Airdrop and CandyDrop.</summary>
+    public GateLaunchRestApiClient Launch { get; }
+
     /// <summary>
     /// Account Client
     /// </summary>
@@ -177,6 +180,7 @@ public class GateRestApiClient : RestApiClient
         EarnUni = new GateEarnUniRestApiClient(this);
         MultiCollateralLoan = new GateMultiCollateralLoanRestApiClient(this);
         Earn = new GateEarnRestApiClient(this);
+        Launch = new GateLaunchRestApiClient(this);
         Account = new GateAccountRestApiClient(this);
         Rebate = new GateRebateRestApiClient(this);
         Otc = new GateOtcRestApiClient(this);

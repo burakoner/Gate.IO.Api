@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 26, Launch)
+  - Added the 15 [v4.106.163](https://www.gate.com/docs/developers/apiv4/en/#changelog) LaunchPool, HODLer Airdrop and CandyDrop routes using [Gate's SDK reference](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md). See the [execution plan](EXECUTION_PLAN.md) for the reference version and website verification limit.
+  - [Usage](README.md#launchpool-hodler-airdrop-and-candydrop): public lists stay unsigned by default. HODLer and CandyDrop lists accept explicit signing. No implicit staking, redemption, registration or retry. Pending amounts are distinct from zero and ambiguous confirmations fail.
+  - Release build clean; 2,767 offline tests passed including 67 Launch tests. No live operations or package version change. Stock Options remains.
+
 - Unreleased - 24 December 2026 (development turn 25, Earn stock dual investment)
   - Reconciled [v4.106.150](https://www.gate.com/docs/developers/apiv4/en/#changelog) with the [current Earn endpoints](https://www.gate.com/docs/developers/apiv4/en/earn/). Added eight stock dual routes and verified the existing crypto plan direction and price mapping.
   - [Usage](README.md#earn-stock-dual-investment): stock funding flags are opt-in, redemption needs the matching preview token and reinvestment requires an explicit order and decision. Canceled or unverified subscriptions are not successful placements. No automatic retry.

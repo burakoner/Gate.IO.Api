@@ -2,22 +2,25 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 25, 24 December 2026
+## Current turn — 26, 24 December 2026
+
+[Gate v4.106.163](https://www.gate.com/docs/developers/apiv4/en/#changelog) (27 October) exposes existing Launch operations in public SDKs. Of 41 published entries after 144 through 199, 40 have no remaining indexed implementation work identified. Only 182 is partial. This is not release certification; keep package version 4.106.144.
+
+- Added all 15 routes: five LaunchPool, four HODLer Airdrop and six CandyDrop. Checked the [official endpoint guide](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md) and [OpenAPI](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/openapi.yaml) including 54 query parameters across the routes, 99 fields across 24 request/response schemas, and the three label/message error shapes. Registration and redemption share a response model. The official SDK snapshot reports 4.106.195. The dedicated website reference could not be independently retrieved. No later Launch change was listed through 199; recheck source availability at closure.
+- [Usage and safety](README.md#launchpool-hodler-airdrop-and-candydrop): public discovery, explicit signing on HODLer/CandyDrop lists by user decision, signed history and writes. Participation is not payment; the contract lists no claim operation. Validate positive amounts and numeric identities. Preserve pending vs zero. Check the flow ID, currencies or explicit true as appropriate. Ambiguous acknowledgements are not confirmation; reconcile before retrying.
+- Reviewed duplicate fields, conflicting case variants, concatenated responses, precise decimals, pending delivery dates and the shared Earn/Launch time and saved-instruction readers. Release build clean, all 2,767 offline tests passed including 67 Launch and 75 Earn tests. No PublicIntegration, LiveCapture, live accounts, publication or push.
+
+### Remaining work
+
+Recheck the index, then finish v4.106.182 Stock Options (trading modes already addressed). Verify identifiers, units, order semantics and full endpoint schemas. At closure review turns 25 onward including shared readers, docs, open evidence limits and release risk; if still in progress, review after turn 28 and before turn 30.
+
+## Development turn 25, 24 December 2026
 
 [Gate v4.106.150](https://www.gate.com/docs/developers/apiv4/en/#changelog) (9 October) is addressed against the [current Earn reference](https://www.gate.com/docs/developers/apiv4/en/earn/). The latest published entry checked is 199. Of 41 published entries after 144, 39 have no remaining indexed work identified, one is partial (182), one pending (163). Keep package version 4.106.144 until closure.
 
 - Added all eight stock dual routes. Plans and recommendations are public; order history, subscription, balance, preview, redemption and reinvestment are signed. Compared response field names against the endpoint tables. The existing crypto plan already exposed type. Preserved its C# API and numeric snapshots; checked direction, plan ID, strike precision and wire amounts.
 - [Stock dual usage and safety](README.md#earn-stock-dual-investment): caller selects put funding sources; preview does not redeem. Separate decimal-string and numeric IDs on the wire, Int64 in C#. No automatic funding choice, lookup or retry. Require an order and explicit reinvestment decision by user approval even though Gate marks both optional. Product eligibility, direction, current limits and sufficient funds must be verified before submission.
 - Reviewed raw and streamed responses, signature bytes, empty HTTP 200 vs malformed action responses, canceled or unverified placements, missing settlement fields, strict saved instructions and distinct stock/crypto filters. Release solution build clean, 2,700 offline tests passed including 75 Earn-filtered tests. No PublicIntegration, LiveCapture, live orders, publication or push.
-
-### Remaining work in proposed order
-
-| Priority | Entry | State and next checks |
-| --- | --- | --- |
-| 1 | 163 | LaunchPool, HODLer and CandyDrop. Separate eligibility, participation and claim operations. |
-| 2 | 182 | Stock trading modes addressed; Stock Options remains. Check identifiers, units and order semantics. |
-
-Recheck the index before the next batch. Retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
 
 ## Development turn 24, 24 December 2026
 
@@ -119,7 +122,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 25. Retrospectives after turns 4, 8, 12, 16, 20 and 24 are complete. The latest review covers the December work above. Next retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
+- Current catch-up development turn: 26. Retrospectives after turns 4, 8, 12, 16, 20 and 24 are complete. The latest review covers the December work above. Next retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

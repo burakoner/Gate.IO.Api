@@ -4,11 +4,11 @@ namespace Gate.IO.Api.Earn;
 public record GateEarnStockDualRefundPreview
 {
     /// <summary>Order creation timestamp.</summary>
-    [JsonProperty("create_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("create_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? CreateTime { get; set; }
 
     /// <summary>Order delivery timestamp.</summary>
-    [JsonProperty("delivery_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("delivery_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? DeliveryTime { get; set; }
 
     /// <summary>Strike price.</summary>
@@ -64,6 +64,6 @@ public record GateEarnStockDualRefundPreview
     public GateEarnDualOptionType? Type { get; set; }
 
     /// <summary>Redemption time.</summary>
-    [JsonProperty("money_back_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("money_back_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? MoneyBackTime { get; set; }
 }

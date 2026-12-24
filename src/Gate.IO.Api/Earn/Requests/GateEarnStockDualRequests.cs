@@ -2,7 +2,7 @@ namespace Gate.IO.Api.Earn;
 
 /// <summary>Stock subscription only. Funding selections are for buy-low (put) products only.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
-[JsonConverter(typeof(GateEarnStockDualRequestConverter))]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public sealed record GateEarnStockDualOrderRequest
 {
     /// <summary>Stock plan identifier, transmitted as a string.</summary>
@@ -32,7 +32,7 @@ public sealed record GateEarnStockDualOrderRequest
 
 /// <summary>Redeem a specific stock order using its matching preview token.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
-[JsonConverter(typeof(GateEarnStockDualRequestConverter))]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public sealed record GateEarnStockDualRefundRequest
 {
     /// <summary>Order ID, sent as a string.</summary>
@@ -46,7 +46,7 @@ public sealed record GateEarnStockDualRefundRequest
 
 /// <summary>Explicit order-scoped reinvestment instruction. Missing status must not disable reinvestment.</summary>
 [JsonObject(MissingMemberHandling = MissingMemberHandling.Error)]
-[JsonConverter(typeof(GateEarnStockDualRequestConverter))]
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public sealed record GateEarnStockDualReinvestUpdateRequest
 {
     /// <summary>Order ID, sent as an integer.</summary>

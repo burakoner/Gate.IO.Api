@@ -20,11 +20,11 @@ public record GateEarnStockDualOrder
     public decimal? SettlementAmount { get; set; }
 
     /// <summary>Created time.</summary>
-    [JsonProperty("create_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("create_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? CreateTime { get; set; }
 
     /// <summary>Completed Time.</summary>
-    [JsonProperty("complete_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("complete_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? CompleteTime { get; set; }
 
     /// <summary>Reported order state. Placement does not guarantee settlement.</summary>
@@ -60,7 +60,7 @@ public record GateEarnStockDualOrder
     public decimal? ApySettlement { get; set; }
 
     /// <summary>Settlement time.</summary>
-    [JsonProperty("delivery_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("delivery_time", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? DeliveryTime { get; set; }
 
     /// <summary>Custom order information.</summary>

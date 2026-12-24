@@ -92,12 +92,30 @@ The [execution plan](EXECUTION_PLAN.md) tracks the partial update from package 4
 - **Bot:** [Strategy changes and recovery](#bot-strategies-and-recovery) cover saved request migration, wider counters, mandatory fixed-stop price basis and reconciliation of uncertain writes.
 - **CrossEx:** [Securities, capacity and prediction markets](#crossex-securities-capacity-and-prediction-markets) add signed prediction rules, new transfer restrictions and stricter REST snapshots. Check the migration notes before replaying saved requests.
 - **Options:** `GateOptionsAccount.PositionNotionalLimit` and `GateOptionsBalance.PositionNotionalLimit` are now `decimal`. Rebuild consumers, update integer destinations and avoid truncating fractional limits. Numeric order IDs remain `long`.
+- **Launch:** [LaunchPool, HODLer Airdrop and CandyDrop](#launchpool-hodler-airdrop-and-candydrop) separate public discovery, signed participation and distribution records.
 - **Earn:** [Stock dual investments](#earn-stock-dual-investment) have separate public discovery, funding, redemption and reinvestment paths. For auto-invest, pass `GateEarnAutoInvestAssetType.Cryptocurrency` or `.Stock` explicitly to `GetAutoInvestMinimumAmountAsync` or set the DTO's `AssetType`. The obsolete overload without this choice throws `ArgumentException` locally. Fixed-term queries accept independent `Status` and `ShowStatus` filters.
 - **Alpha:** Gate removed both quote and order placement POSTs. Both overloads of `GetQuoteAsync` and `PlaceOrderAsync` are obsolete and throw `NotSupportedException` before HTTP. Order history and detail queries remain available.
 - **Spot:** setting `UseEarn = true` permits redemption of Simple Earn funds when placing an order, including in a batch. Omission does not opt in. Supply the pair and amount or price for a single amendment. Null protection fields leave them unchanged. An empty `GateSpotOrderTpsl` cancels the corresponding protection. A quantity below the filled amount can cancel the order. Use the request overload without side or time filters for open orders. Currency metadata now distinguishes underlying and token ISINs.
 - **RPI:** public `GetRpiOrderBookAsync` is available on Spot and Futures settlement clients. Single Spot, standard Futures and Futures BBO orders can explicitly opt in with `RpiTakerAccess = true` for IOC/FOK. Leave this field unset on batches. The setting can delay eligibility for matching.
 - **Stock and rates:** `SetMarginFeatureAsync` changes financing settings and must be explicitly invoked. Empty borrowing rates are unavailable, not zero. Mode 5 means trading is suspended. Use `GetOrderDealsAsync` and `GetBalanceRecordsAsync` for fills and ledger entries. Both hourly lending estimates accept 1–10 currency names. Unified returns null for a missing rate represented by an empty string.
 - **P2P and Flash Swap:** `PreUploadChatFileAsync` returns temporary signed form credentials, not confirmation of an upload. Keep all fields secret. Submit the form separately without Gate credentials and use the file key only after success. Legacy direct upload is deprecated. `FlashSwap.GetCurrencyPairsAsync` is a public V1 limits query, not an order.
+
+## LaunchPool, HODLer Airdrop and CandyDrop
+
+Use `api.Launch` for [Gate's Launch endpoints](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md). Discovery is unsigned even if credentials are configured:
+
+```csharp
+// Launch discovery only. No credentials, staking or registration.
+var launchPools = await api.Launch.GetLaunchPoolProjectsAsync();
+var hodlerProjects = await api.Launch.GetHodlerAirdropProjectsAsync();
+var candyDrops = await api.Launch.GetCandyDropActivitiesAsync();
+```
+
+- [LaunchPool](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#listlaunchpoolprojects): check the project, pool, staking currency, limits and eligibility. `limitRule` is 0 for regular or 1 for beginner; Gate allows 2 without explaining it. `CreateLaunchPoolOrderAsync` and `RedeemLaunchPoolAsync` require positive project and reward pool IDs and an explicit positive amount. Amounts are sent as decimal strings. Check the returned `FlowId` for staking and confirmed success for redemption. Pledge history uses `yyyy-MM-dd HH:mm:ss` without an assumed time zone. Reward history filters use Unix seconds and the reward currency.
+- [HODLer Airdrop](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#gethodlerairdropprojectlist): pass `joinedOnly: true, signed: true` to request personal results. False means all, not unjoined. `JoinHodlerAirdropAsync` requires GT holdings and KYC; subaccounts and enterprise/institutional accounts are ineligible. The client requires a nonempty currency list for confirmation. A pending reward or distribution date is null, distinct from a zero payout.
+- [CandyDrop](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#getcandydropactivitylistv4): the activity list uses limit/offset, history uses page/limit. Activity rules are public; task progress is signed. Identify the activity with an ID or currency for either query. `RegisterCandyDropAsync` requires currency even with an activity ID. Confirmed registration does not mean a win or a payout.
+
+Neither `joinedOnly` nor `registerStatus` enables signing. Set `signed: true` explicitly on those lists to send API credentials. Histories and writes always require signatures. There is no separate claim endpoint in this contract. If a write returns an ambiguous result, reconcile the relevant history before resubmitting. The client does not retry automatically. Keep raw results and signed headers private.
 
 ## Earn stock dual investment
 
@@ -910,6 +928,11 @@ var multiCollateralLoan_09 = await api.MultiCollateralLoan.GetCurrenciesAsync();
 var multiCollateralLoan_10 = await api.MultiCollateralLoan.GetLtvAsync();
 var multiCollateralLoan_11 = await api.MultiCollateralLoan.GetFixedRatesAsync();
 var multiCollateralLoan_12 = await api.MultiCollateralLoan.GetCurrentRatesAsync(new GateMultiCollateralLoanCurrentRateRequest { Currencies = new[] { "BTC", "GT" }, VipLevel = "0" });
+
+// Launch discovery only. No credentials, staking or registration.
+var launchPools = await api.Launch.GetLaunchPoolProjectsAsync();
+var hodlerProjects = await api.Launch.GetHodlerAirdropProjectsAsync();
+var candyDrops = await api.Launch.GetCandyDropActivitiesAsync();
 
 // Earn Methods
 var earn_01 = await api.Earn.GetDualInvestmentPlansAsync(new GateEarnDualPlanQueryRequest { Coin = "BTC", Type = GateEarnDualOptionType.Put, QuoteCurrency = GateEarnDualQuoteCurrency.USDT, Sort = GateEarnDualPlanSort.Apy });

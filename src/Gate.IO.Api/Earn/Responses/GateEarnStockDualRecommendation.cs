@@ -32,7 +32,7 @@ public record GateEarnStockDualRecommendation
     public decimal? ExercisePrice { get; set; }
 
     /// <summary>Settlement time.</summary>
-    [JsonProperty("delivery_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateEarnDualTimeConverter))]
+    [JsonProperty("delivery_timest", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateUnixSecondsConverter))]
     public DateTime? DeliveryTime { get; set; }
 
     /// <summary>Minimum investment amount.</summary>

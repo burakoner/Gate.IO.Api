@@ -532,6 +532,11 @@ internal class Program
         var multiCollateralLoan_11 = await api.MultiCollateralLoan.GetFixedRatesAsync();
         var multiCollateralLoan_12 = await api.MultiCollateralLoan.GetCurrentRatesAsync(new GateMultiCollateralLoanCurrentRateRequest { Currencies = new[] { "BTC", "GT" }, VipLevel = "0" });
 
+        // Launch discovery only. No credentials, staking or registration.
+        var launchPools = await api.Launch.GetLaunchPoolProjectsAsync();
+        var hodlerProjects = await api.Launch.GetHodlerAirdropProjectsAsync();
+        var candyDrops = await api.Launch.GetCandyDropActivitiesAsync();
+
         // Earn Methods
         // Public stock dual discovery only. Do not fund, redeem or change reinvestment implicitly.
         var stockDualPlans = await api.Earn.GetStockDualInvestmentPlansAsync(type: GateEarnDualOptionType.Put, page: 1, pageSize: 20);

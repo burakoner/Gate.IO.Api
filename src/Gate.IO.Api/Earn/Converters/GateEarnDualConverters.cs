@@ -1,32 +1,5 @@
 namespace Gate.IO.Api.Earn;
 
-// Preserve opaque preview tokens and reject duplicate or misspelled funding instructions in saved JSON.
-internal sealed class GateEarnStockDualRequestConverter : JsonConverter
-{
-    public override bool CanWrite => false;
-    public override bool CanConvert(Type type) => type == typeof(GateEarnStockDualOrderRequest)
-        || type == typeof(GateEarnStockDualRefundRequest) || type == typeof(GateEarnStockDualReinvestUpdateRequest);
-
-    public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
-    {
-        var dates = reader.DateParseHandling;
-        try
-        {
-            reader.DateParseHandling = DateParseHandling.None;
-            var json = JObject.Load(reader, new JsonLoadSettings { DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error });
-            if (json.Properties().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
-                throw new JsonSerializationException("Expected Gate stock dual field names");
-            var request = Activator.CreateInstance(type);
-            using var input = json.CreateReader();
-            serializer.Populate(input, request);
-            return request;
-        }
-        finally { reader.DateParseHandling = dates; }
-    }
-
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer) => throw new NotSupportedException();
-}
-
 internal sealed class GateEarnDualIdStringConverter : JsonConverter<long>
 {
     public override long ReadJson(JsonReader reader, Type type, long existing, bool hasExisting, JsonSerializer serializer)
@@ -75,28 +48,6 @@ internal sealed class GateEarnDualValueConverter : JsonConverter
     }
 
     public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer) => throw new NotSupportedException();
-}
-
-internal sealed class GateEarnDualTimeConverter : JsonConverter
-{
-    public override bool CanConvert(Type type) => type == typeof(DateTime) || type == typeof(DateTime?);
-
-    public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
-    {
-        if (reader.TokenType == JsonToken.Null && type == typeof(DateTime?)) return null;
-        if (reader.TokenType == JsonToken.Integer && reader.Value is long seconds)
-        {
-            try { return DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime; }
-            catch (ArgumentOutOfRangeException) { }
-        }
-        throw new JsonSerializationException("Expected Unix seconds");
-    }
-
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
-    {
-        if (value == null) writer.WriteNull();
-        else writer.WriteValue(new DateTimeOffset((DateTime)value).ToUnixTimeSeconds());
-    }
 }
 
 internal sealed class GateEarnDualTypeConverter : JsonConverter
