@@ -55,13 +55,14 @@ public class GateTradFiRestApiClient
             : new ServerError(message, envelope.Label);
     }
 
-    private async Task<RestCallResult<T>> SendOrderRequestAsync<T>(
+    private async Task<RestCallResult<T>> SendTradingRequestAsync<T>(
         string endpoint, HttpMethod method, CancellationToken ct, long? expectedId = null, ParameterCollection body = null) where T : class
     {
         var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, tradfi, endpoint), method, ct, true,
             bodyParameters: body, headerParameters: GetHeaders(endpoint), deserializer: serializer).ConfigureAwait(false);
-        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid or missing TradFi order identity", null));
+        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError(
+            method == HttpMethod.Put ? "Invalid TradFi update; reconcile before retrying" : "Invalid TradFi trading response", null));
         if (!result.Success) return result.Error is DeserializeError ? Invalid() : result.As<T>(null);
 
         try
@@ -76,8 +77,16 @@ public class GateTradFiRestApiClient
             if (BusinessError(envelope) is Error error) return result.AsError<T>(error);
             if (envelope.Data is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)) return Invalid();
 
+            if (typeof(T) == typeof(List<GateTradFiOrder>) || typeof(T) == typeof(List<GateTradFiPosition>))
+            {
+                if (root["message"] is not (null or JValue { Value: "" or null })
+                    || root["success"] != null || root["error"] != null) return Invalid();
+                return ReadActiveList<T>(result, serializer, data);
+            }
+            if (method == HttpMethod.Put) return ReadProtectionUpdate<T>(result, serializer, root, data, expectedId, body);
+
             // Create returns a task ID. Only the log lookup compares log_id, never order_id.
-            var field = method == HttpMethod.Post ? "id" : method == HttpMethod.Get ? "log_id" : "order_id";
+            var field = method == HttpMethod.Post ? "id" : "log_id";
             if (!GateOrderIdentity.TryRead(data[field], out var id)) return Invalid();
             if (method == HttpMethod.Get && data["order_id"] != null && !GateOrderIdentity.TryRead(data["order_id"], out long _))
                 return Invalid();
@@ -85,10 +94,67 @@ public class GateTradFiRestApiClient
             var order = result.As(data.ToObject<T>(serializer));
             return expectedId.HasValue && expectedId.Value != id ? GateOrderIdentity.Mismatch(order, method) : order;
         }
-        catch (Exception ex) when (ex is JsonException or OverflowException or FormatException or ArgumentException)
+        catch (Exception ex) when (ex is JsonException or OverflowException or FormatException or ArgumentException or InvalidCastException)
         {
             return Invalid();
         }
+    }
+
+    // The two active lists can supply prices for a later PUT. Never let Json.NET reinterpret
+    // a malformed price, and never treat missing data as proof that the account has no orders.
+    private static RestCallResult<T> ReadActiveList<T>(RestCallResult<JToken> result, JsonSerializer serializer,
+        JObject data) where T : class
+    {
+        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid active TradFi list", null));
+        if (data["list"] is not JArray rows) return Invalid();
+        var orders = typeof(T) == typeof(List<GateTradFiOrder>);
+        foreach (var token in rows)
+        {
+            if (token is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)) return Invalid();
+            var id = row[orders ? "order_id" : "position_id"];
+            if (id != null && !GateOrderIdentity.TryRead(id, out long _)) return Invalid();
+            foreach (var field in row.Properties())
+            {
+                if (field.Name is not ("price_tp" or "price_sl") && !(orders && field.Name == "price")) continue;
+                if (field.Value is not JValue { Value: string text }
+                    || !GateFuturesOrderDecimalStringConverter.TryParseExact(text, out var price)) return Invalid();
+                field.Value = price;
+            }
+        }
+        return result.As(rows.ToObject<T>(serializer));
+    }
+
+    private static RestCallResult<T> ReadProtectionUpdate<T>(RestCallResult<JToken> result, JsonSerializer serializer,
+        JObject root, JObject data, long? orderId, ParameterCollection body) where T : class
+    {
+        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid TradFi update; reconcile before retrying", null));
+        if (root.Properties().Any(p => p.Name is not ("timestamp" or "data" or "code" or "label" or "message"))
+            || root["timestamp"] != null && root["timestamp"] is not JValue { Value: long }
+            || root["message"] != null && root["message"] is not JValue { Value: "" })
+            return Invalid();
+
+        // Position updates acknowledge the request without returning the resulting protection levels.
+        if (typeof(T) == typeof(object)) return data.Count == 0 ? result.As<T>(data as T) : Invalid();
+
+        if (!orderId.HasValue || !GateOrderIdentity.TryRead(data["order_id"], out long _)
+            || data["symbol"] is not JValue { Value: string symbol } || string.IsNullOrWhiteSpace(symbol)
+            || data["state"] is not JValue { Value: string state }
+            || state.Any(c => c < '0' || c > '9') || !int.TryParse(state, NumberStyles.None, CultureInfo.InvariantCulture, out int _)
+            || data["price"]?.Type != JTokenType.String || data["price_tp"]?.Type != JTokenType.String
+            || data["price_sl"]?.Type != JTokenType.String || data["volume"]?.Type != JTokenType.String
+            || data.Properties().Any(p => p.Name is "success" or "code" or "label" or "message" or "error"))
+            return Invalid();
+
+        bool Matches(string key, decimal value) => GateFuturesOrderDecimalStringConverter.TryParseExact((string)body[key], out var sent)
+            && sent == value;
+        var response = result.As(data.ToObject<T>(serializer));
+        if (response.Data is not GateTradFiOrderUpdateResult update) return Invalid();
+        if (update.OrderId != orderId) return GateOrderIdentity.Mismatch(response, HttpMethod.Put);
+        if (!Matches("price", update.Price) || !Matches("price_tp", update.TakeProfitPrice)
+            || !Matches("price_sl", update.StopLossPrice))
+            return new RestCallResult<T>(result.Request, result.Response, response.Data, result.Raw,
+                new DeserializeError("TradFi update prices not confirmed; reconcile before retrying", null));
+        return response;
     }
 
     private async Task<RestCallResult<List<T>>> SendTradFiListRequestAsync<T>(
@@ -350,7 +416,7 @@ public class GateTradFiRestApiClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateTradFiOrder>>> GetOrdersAsync(CancellationToken ct = default)
-        => SendTradFiListRequestAsync<GateTradFiOrder>("orders", HttpMethod.Get, ct, true);
+        => SendTradingRequestAsync<List<GateTradFiOrder>>("orders", HttpMethod.Get, ct);
 
     /// <summary>
     /// Submit an order and return its queue task acknowledgement, not an order ID or fill confirmation
@@ -402,18 +468,35 @@ public class GateTradFiRestApiClient
 
         parameters.AddOptional("leverage", request.Leverage);
 
-        return SendOrderRequestAsync<GateTradFiOrderId>("orders", HttpMethod.Post, ct, body: parameters);
+        return SendTradingRequestAsync<GateTradFiOrderId>("orders", HttpMethod.Post, ct, body: parameters);
+    }
+
+    private static decimal ProtectionPrice(decimal? price, bool clear, string name)
+    {
+        if (clear && price == null) return 0m;
+        if (!clear && price > 0) return price.Value;
+        throw new ArgumentException("Specify a positive price to set or retain protection, or its clear flag alone to remove it.", name);
+    }
+
+    private static ParameterCollection ProtectionBody(decimal? takeProfit, bool clearTakeProfit, decimal? stopLoss, bool clearStopLoss)
+    {
+        var body = new ParameterCollection();
+        body.AddString("price_tp", ProtectionPrice(takeProfit, clearTakeProfit, nameof(takeProfit)));
+        body.AddString("price_sl", ProtectionPrice(stopLoss, clearStopLoss, nameof(stopLoss)));
+        return body;
     }
 
     /// <summary>
-    /// Modify order. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
+    /// Modify order. Supply both positive TP and SL prices. To remove either, use the request overload.
+    /// To retain a level, supply its verified current price. No automatic lookup or retry.
     /// </summary>
     /// <param name="orderId">Actual created order ID, not the submission queue task ID</param>
     /// <param name="price">Price</param>
     /// <param name="takeProfitPrice">Take profit price</param>
     /// <param name="stopLossPrice">Stop loss price</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>A different ID or price fails with the returned order for reconciliation.</returns>
+    /// <exception cref="ArgumentException">Invalid ID, price or protection choice. No request is sent.</exception>
     public Task<RestCallResult<GateTradFiOrderUpdateResult>> UpdateOrderAsync(long orderId, decimal price, decimal? takeProfitPrice = null, decimal? stopLossPrice = null, CancellationToken ct = default)
         => UpdateOrderAsync(orderId, new GateTradFiOrderUpdateRequest
         {
@@ -423,22 +506,24 @@ public class GateTradFiRestApiClient
         }, ct);
 
     /// <summary>
-    /// Modify order. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
+    /// Modify order. Choose each TP and SL explicitly: a positive price or its clear flag alone.
+    /// To retain a level, supply its verified current price. No automatic lookup or retry.
     /// </summary>
     /// <param name="orderId">Order ID</param>
     /// <param name="request">Order update request</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>A different ID or price fails with the returned order for reconciliation.</returns>
+    /// <exception cref="ArgumentException">Invalid ID, price or protection choice. No request is sent.</exception>
     public Task<RestCallResult<GateTradFiOrderUpdateResult>> UpdateOrderAsync(long orderId, GateTradFiOrderUpdateRequest request, CancellationToken ct = default)
     {
         if (orderId <= 0) throw new ArgumentOutOfRangeException(nameof(orderId));
         if (request == null) throw new ArgumentNullException(nameof(request));
-        var parameters = new ParameterCollection();
-        parameters.AddString("price", request.Price);
-        parameters.AddOptionalString("price_tp", request.TakeProfitPrice);
-        parameters.AddOptionalString("price_sl", request.StopLossPrice);
+        var price = request.Price;
+        if (price <= 0) throw new ArgumentOutOfRangeException(nameof(request.Price));
+        var parameters = ProtectionBody(request.TakeProfitPrice, request.ClearTakeProfit, request.StopLossPrice, request.ClearStopLoss);
+        parameters.AddString("price", price);
 
-        return SendOrderRequestAsync<GateTradFiOrderUpdateResult>("orders/" + orderId.ToString(CultureInfo.InvariantCulture),
+        return SendTradingRequestAsync<GateTradFiOrderUpdateResult>("orders/" + orderId.ToString(CultureInfo.InvariantCulture),
             HttpMethod.Put, ct, orderId, parameters);
     }
 
@@ -446,7 +531,7 @@ public class GateTradFiRestApiClient
     public Task<RestCallResult<GateTradFiOrderLog>> GetOrderByLogIdAsync(long logId, CancellationToken ct = default)
     {
         if (logId <= 0) throw new ArgumentOutOfRangeException(nameof(logId));
-        return SendOrderRequestAsync<GateTradFiOrderLog>("orders/log/" + logId.ToString(CultureInfo.InvariantCulture),
+        return SendTradingRequestAsync<GateTradFiOrderLog>("orders/log/" + logId.ToString(CultureInfo.InvariantCulture),
             HttpMethod.Get, ct, logId);
     }
 
@@ -503,16 +588,18 @@ public class GateTradFiRestApiClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateTradFiPosition>>> GetPositionsAsync(CancellationToken ct = default)
-        => SendTradFiListRequestAsync<GateTradFiPosition>("positions", HttpMethod.Get, ct, true);
+        => SendTradingRequestAsync<List<GateTradFiPosition>>("positions", HttpMethod.Get, ct);
 
     /// <summary>
-    /// Modify position. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
+    /// Modify position. Supply both positive TP and SL prices. To remove either, use the request overload.
+    /// To retain a level, supply its verified current price. No automatic lookup or retry.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="takeProfitPrice">Take profit price</param>
     /// <param name="stopLossPrice">Stop loss price</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Acknowledgement only; Gate does not confirm the resulting prices.</returns>
+    /// <exception cref="ArgumentException">Invalid ID, price or protection choice. No request is sent.</exception>
     public Task<RestCallResult<object>> UpdatePositionAsync(long positionId, decimal? takeProfitPrice = null, decimal? stopLossPrice = null, CancellationToken ct = default)
         => UpdatePositionAsync(positionId, new GateTradFiPositionUpdateRequest
         {
@@ -521,21 +608,21 @@ public class GateTradFiRestApiClient
         }, ct);
 
     /// <summary>
-    /// Modify position. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
+    /// Modify position. Choose each TP and SL explicitly: a positive price or its clear flag alone.
+    /// To retain a level, supply its verified current price. No automatic lookup or retry.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="request">Position update request</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Acknowledgement only; Gate does not confirm the resulting prices.</returns>
+    /// <exception cref="ArgumentException">Invalid ID, price or protection choice. No request is sent.</exception>
     public Task<RestCallResult<object>> UpdatePositionAsync(long positionId, GateTradFiPositionUpdateRequest request, CancellationToken ct = default)
     {
         if (positionId <= 0) throw new ArgumentOutOfRangeException(nameof(positionId));
         if (request == null) throw new ArgumentNullException(nameof(request));
-        var parameters = new ParameterCollection();
-        parameters.AddOptionalString("price_tp", request.TakeProfitPrice);
-        parameters.AddOptionalString("price_sl", request.StopLossPrice);
-
-        return SendTradFiDataRequestAsync<object>("positions/{position_id}".Replace("{position_id}", positionId.ToString(CultureInfo.InvariantCulture)), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        var parameters = ProtectionBody(request.TakeProfitPrice, request.ClearTakeProfit, request.StopLossPrice, request.ClearStopLoss);
+        return SendTradingRequestAsync<object>("positions/" + positionId.ToString(CultureInfo.InvariantCulture),
+            HttpMethod.Put, ct, body: parameters);
     }
 
     /// <summary>

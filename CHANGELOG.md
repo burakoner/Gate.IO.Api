@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 39, CR-12 and review of turns 37–39)
+  - [TradFi migration](README.md#tradfi-cfd-migration): existing update signatures now require explicit TP and SL decisions. Use positive prices or the new independent clear flags. Verify and migrate saved fractional prices to decimal strings.
+  - Check the order ID and all three prices on update. Require an empty position acknowledgement. Reject ambiguous active lists and lossy protection prices. Reconcile uncertain writes before retrying.
+  - Release build clean; 3,623 offline tests passed. No version change. [Release blocked by CR-17](EXECUTION_PLAN.md#remaining-release-work): unsafe saved Futures trail updates.
+
 - Unreleased - 24 December 2026 (development turn 38, CR-07)
   - [Spot acknowledgements](README.md#spot-placement-acknowledgements): compare echoed amounts and limit prices. Reject lossy financial fields in placement, single detail, single cancellation and amendment responses.
   - [Futures trail migration](README.md#reading-saved-instructions-safely): save quantities and activation prices as strings. Verify and migrate old floating JSON numbers. REST trail amounts and prices must be exact decimal strings.

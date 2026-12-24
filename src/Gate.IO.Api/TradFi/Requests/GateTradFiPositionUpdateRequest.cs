@@ -3,14 +3,26 @@ namespace Gate.IO.Api.TradFi;
 /// <summary>
 /// TradFi position update request
 /// </summary>
+[JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateTradFiPositionUpdateRequest
 {
     /// <summary>
-    /// Gets or sets the Take Profit Price.
+    /// Positive price to set or retain. Leave null only when explicitly clearing take profit.
     /// </summary>
+    [JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? TakeProfitPrice { get; set; }
+
     /// <summary>
-    /// Gets or sets the Stop Loss Price.
+    /// Positive price to set or retain. Leave null only when explicitly clearing stop loss.
     /// </summary>
+    [JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? StopLossPrice { get; set; }
+
+    /// <summary>Send price_tp = "0" to remove take profit. Do not also supply a price.</summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool ClearTakeProfit { get; set; }
+
+    /// <summary>Send price_sl = "0" to remove stop loss. Do not also supply a price.</summary>
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool ClearStopLoss { get; set; }
 }

@@ -195,8 +195,8 @@ public class OrderIdentityTests
     {
         var handler = Handler("""{"data":{"order_id":42,"symbol":"EURUSD","state":"1","price":"2","price_tp":"1.5","price_sl":"0.8","volume":"1"}}""");
         using var client = Client(handler, raw);
-        Assert.Equal(42, Unconfirmed(await client.TradFi.UpdateOrderAsync(1, 2m)).OrderId);
-        Assert.True((await client.TradFi.UpdateOrderAsync(42, 2m)).Success);
+        Assert.Equal(42, Unconfirmed(await client.TradFi.UpdateOrderAsync(1, 2m, 1.5m, 0.8m)).OrderId);
+        Assert.True((await client.TradFi.UpdateOrderAsync(42, 2m, 1.5m, 0.8m)).Success);
         Assert.Equal(2, handler.Requests.Count);
         using var lookup = Client(Handler("""{"data":{"log_id":77}}"""), raw);
         var result = await lookup.TradFi.GetOrderByLogIdAsync(77);

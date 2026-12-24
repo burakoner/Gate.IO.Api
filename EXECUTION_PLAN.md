@@ -2,7 +2,26 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 38, 24 December 2026
+## Current turn — 39, 24 December 2026
+
+**NO-GO.** CR-12 closed. All 16 previous findings addressed; the review identified a new release blocker, CR-17. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201. Package version stays 4.106.144.
+
+- **CR-12 — TradFi protection.** Gate clears an omitted or zero level on [order](https://www.gate.com/docs/developers/apiv4/en/cfd/#modify-order) and [position](https://www.gate.com/docs/developers/apiv4/en/cfd/#modify-position) updates. Both overloads could send incomplete requests. Require a positive price or an explicit clear flag for each side before HTTP. Keep signed PUTs, positive Int64 targets and lead context. No read/merge, retry or inferred consent. [Migration and saved request format](README.md#tradfi-cfd-migration).
+- Require a complete order acknowledgement. A different order ID or any of the three prices means failure with readable data for reconciliation. Reject malformed responses without typed data. Require an explicit empty position acknowledgement; it proves neither prices nor execution. These are client safety checks, stricter than Gate's optional data fields.
+
+### Documentation-backed review of turns 37–39
+
+- **37–38 / Spot:** Rechecked [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders) choices, sparse ACKs, STP, funding, exact decimal tokens and echoed quantities/limit prices. TP/SL checks remain format-only. The reviewed reconciliation and placement paths use the same price checks without changing shared stream models.
+- **38 / Futures:** The numeric fix protects individual prices in [create](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order) and [update](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order). Only creation rejects conflicting field names on load. Reproduced the update risks below by deserializing saved JSON and capturing the signed request through an in-memory handler.
+- **39 / TradFi:** [Active orders](https://www.gate.com/docs/developers/apiv4/en/cfd/#query-active-order-list) and [positions](https://www.gate.com/docs/developers/apiv4/en/cfd/#query-active-position-list) could return `"1,00"` as 100 and `"1e-60"` as zero. Fixed both REST paths in this turn. Require an actual list, validate supplied IDs, and read TP/SL and order price as exact strings. Position levels are not guaranteed by the schema. Missing levels never authorize a clear.
+
+Verification: 28 of the initial 33 protection tests and all eight initial active-price tests failed before their fixes. All 68 new cases, 375 focused tests and 3,623 offline tests passed. Release build clean. Examples compiled only. No exchange calls, PublicIntegration, LiveCapture, publication or push.
+
+### Remaining release work
+
+- Turn 40 — **CR-17 (high): saved Futures trail updates.** Duplicate `OrderId` sent 42 instead of 41; repeated `ActivationPrice` sent `"0"` instead of `"50"` (immediate activation). A misnamed `activation_price` disappeared; `IsGreaterThanOrEqual:-1` became `is_gte_str:"true"`. Reject ambiguous, unknown and coerced instructions before HTTP. Preserve verified PascalCase snapshots and explicit zero versus omission. Check the related trail cancellation request, add wire and saved-record regressions, and repeat the release review before any release decision.
+
+## Development turn 38, 24 December 2026
 
 **NO-GO.** CR-07 closed for the reviewed paths. 15 of 16 findings addressed. CR-12 remains. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201. Package version stays 4.106.144.
 
@@ -11,10 +30,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - **Futures trail numeric tokens.** Saved [creation](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order) and [update](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order) could change a quantity or turn a tiny activation price into immediate activation. Save exact strings, accept existing exact integers and refuse floating tokens, including under decimal-aware readers. Check the [order](https://www.gate.com/docs/developers/apiv4/en/futures/#get-trail-order-details) and [change log](https://www.gate.com/docs/developers/apiv4/en/futures/#get-trail-order-user-modification-records) amounts and prices in the shared REST reader. [Migration](README.md#reading-saved-instructions-safely). No public signature change or claim of library-wide arbitrary precision.
 
 Verification: 27 of the first 33 Spot cases and 12 of 13 initial trail cases failed before the fixes. All 52 new cases, 1,250 focused and 3,555 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No live exchange calls, PublicIntegration, LiveCapture, publication or push.
-
-### Remaining release work
-
-- Turn 39 — **CR-12:** Prevent unintended [TradFi protection removal](README.md#tradfi-cfd-migration) when TP/SL is omitted or zero. Review the remaining release risk and complete the retrospective before any release decision.
 
 ## Development turn 37, 24 December 2026
 
@@ -265,7 +280,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 38. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32 and 36 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 40 or before release, whichever comes first.
+- Current catch-up development turn: 39. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32, 36 and 39 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 43 or before release, whichever comes first.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
