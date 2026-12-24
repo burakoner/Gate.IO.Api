@@ -251,7 +251,7 @@ public class EarnRequestConstructionTests
             JsonFixture.Read("Docs/Earn/autoinvest_plan.success.json"),
             JsonFixture.Read("Docs/Earn/autoinvest_plans.success.json"),
             JsonFixture.Read("Docs/Earn/fixed_term_lends.success.json"),
-            JsonFixture.Read("Docs/Earn/fixed_term_lend_result.success.json"),
+            """{"code":0,"message":"","data":{"order_id":5862476630},"timestamp":1734338466}""",
             JsonFixture.Read("Docs/Earn/fixed_term_redeem.success.json"),
             JsonFixture.Read("Docs/Earn/fixed_term_history.success.json"),
         ]);

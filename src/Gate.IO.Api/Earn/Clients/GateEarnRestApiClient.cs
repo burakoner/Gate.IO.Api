@@ -42,14 +42,11 @@ public partial class GateEarnRestApiClient
         ParameterCollection queryParameters = null,
         ParameterCollection bodyParameters = null) where T : class
     {
-        var result = await _.SendRequestInternal<GateEarnFixedTermResponse<T>>(_.GetUrl(api, v4, earn, endpoint), method, ct, signed, queryParameters, bodyParameters).ConfigureAwait(false);
-        if (!result.Success) return result.As<T>(default);
-
-        var data = result.Data?.Data;
-        if (data == null && typeof(T) == typeof(object))
-            data = (T)(object)new object();
-
-        return result.As(data);
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
+        serializer.FloatParseHandling = FloatParseHandling.Decimal;
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, earn, endpoint), method, ct,
+            signed, queryParameters, bodyParameters, deserializer: serializer).ConfigureAwait(false);
+        return GateEarnFixedTermResponse.Read<T>(result, serializer, queryParameters);
     }
 
     /// <summary>
@@ -776,17 +773,7 @@ public partial class GateEarnRestApiClient
 
         parameters.AddOptional("status", request.Status);
         parameters.AddOptional("show_status", request.ShowStatus);
-        var result = await _.SendRequestInternal<JObject>(_.GetUrl(api, v4, earn, "fixed-term/product"), HttpMethod.Get, ct, queryParameters: parameters);
-        if (!result.Success) return result.As<GateEarnFixedTermProductPage>(default);
-        var root = result.Data;
-        if (root?["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
-            return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Missing fixed-term product code", null));
-        if (code != 0)
-            return result.AsError<GateEarnFixedTermProductPage>(new ServerError(code, root["message"]?.ToString() ?? "Product query rejected"));
-        if (root["message"]?.Type != JTokenType.String || root["timestamp"]?.Type != JTokenType.Integer || root["data"] is not JObject data)
-            return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Incomplete fixed-term product response", null));
-        try { return result.As(data.ToObject<GateEarnFixedTermProductPage>()); }
-        catch (JsonException) { return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Malformed fixed-term product page", null)); }
+        return await SendFixedTermDataRequestAsync<GateEarnFixedTermProductPage>("fixed-term/product", HttpMethod.Get, ct, queryParameters: parameters).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -807,10 +794,17 @@ public partial class GateEarnRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateEarnFixedTermProductSimpleList>> GetFixedTermProductsByAssetAsync(GateEarnFixedTermProductByAssetRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (string.IsNullOrEmpty(request.Asset) || request.Asset is "." or ".."
+            || request.Asset.Any(c => char.IsControl(c) || char.IsWhiteSpace(c) || c is '/' or '\\' or '?' or '#' or '%'))
+            throw new ArgumentException("Asset must be a single unescaped path segment", nameof(request.Asset));
+        if (request.Type.HasValue && !Enum.IsDefined(typeof(GateEarnFixedTermProductType), request.Type.Value))
+            throw new ArgumentOutOfRangeException(nameof(request.Type));
+
         var parameters = new ParameterCollection();
         if (request.Type.HasValue) parameters.Add("type", (int)request.Type.Value);
 
-        return SendFixedTermDataRequestAsync<GateEarnFixedTermProductSimpleList>($"fixed-term/product/{request.Asset}/list", HttpMethod.Get, ct, queryParameters: parameters);
+        return SendFixedTermDataRequestAsync<GateEarnFixedTermProductSimpleList>($"fixed-term/product/{Uri.EscapeDataString(request.Asset)}/list", HttpMethod.Get, ct, queryParameters: parameters);
     }
 
     /// <summary>
@@ -856,6 +850,13 @@ public partial class GateEarnRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateEarnFixedTermLendPage>> GetFixedTermLendsAsync(GateEarnFixedTermLendQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (!Enum.IsDefined(typeof(GateEarnFixedTermOrderType), request.OrderType))
+            throw new ArgumentOutOfRangeException(nameof(request.OrderType));
+        if (request.Page <= 0 || request.Limit <= 0) throw new ArgumentException("Page and limit must be positive", nameof(request));
+        if (request.OrderId <= 0) throw new ArgumentOutOfRangeException(nameof(request.OrderId));
+        if (request.ProductId <= 0) throw new ArgumentOutOfRangeException(nameof(request.ProductId));
+
         var parameters = new ParameterCollection
         {
             { "order_type", ((int)request.OrderType).ToString(CultureInfo.InvariantCulture) },
@@ -882,7 +883,7 @@ public partial class GateEarnRestApiClient
     /// <param name="financialRateId">Interest rate boost coupon ID</param>
     /// <param name="subBusiness">Sub-business type</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Success requires Gate code zero and a positive order ID. On failure, use any ID only for reconciliation before retrying.</returns>
     public Task<RestCallResult<GateEarnFixedTermLendResult>> CreateFixedTermLendAsync(
         long productId,
         decimal amount,
@@ -908,9 +909,16 @@ public partial class GateEarnRestApiClient
     /// </summary>
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Success requires Gate code zero and a positive order ID. On failure, use any ID only for reconciliation before retrying.</returns>
     public Task<RestCallResult<GateEarnFixedTermLendResult>> CreateFixedTermLendAsync(GateEarnFixedTermLendRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.ProductId <= 0) throw new ArgumentOutOfRangeException(nameof(request.ProductId));
+        if (request.Amount <= 0) throw new ArgumentOutOfRangeException(nameof(request.Amount));
+        if (request.ReinvestStatus is not (null or 0 or 1)) throw new ArgumentOutOfRangeException(nameof(request.ReinvestStatus));
+        if (request.RedeemAccountType is not (null or 1)) throw new ArgumentOutOfRangeException(nameof(request.RedeemAccountType));
+        if (request.FinancialRateId < 0) throw new ArgumentOutOfRangeException(nameof(request.FinancialRateId));
+
         var parameters = new ParameterCollection
         {
             { "product_id", request.ProductId },
@@ -930,7 +938,7 @@ public partial class GateEarnRestApiClient
     /// </summary>
     /// <param name="orderId">Order ID</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Success requires Gate code zero and an explicit empty data object. Reconcile uncertain redemptions before retrying.</returns>
     public Task<RestCallResult<object>> RedeemFixedTermOrderAsync(long orderId, CancellationToken ct = default)
         => RedeemFixedTermOrderAsync(new GateEarnFixedTermPreRedeemRequest { OrderId = orderId }, ct);
 
@@ -939,9 +947,12 @@ public partial class GateEarnRestApiClient
     /// </summary>
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>Success requires Gate code zero and an explicit empty data object. Reconcile uncertain redemptions before retrying.</returns>
     public Task<RestCallResult<object>> RedeemFixedTermOrderAsync(GateEarnFixedTermPreRedeemRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.OrderId <= 0) throw new ArgumentOutOfRangeException(nameof(request.OrderId));
+
         var parameters = new ParameterCollection
         {
             { "order_id", request.OrderId.ToString(CultureInfo.InvariantCulture) },
@@ -1001,6 +1012,13 @@ public partial class GateEarnRestApiClient
     /// <remarks>Prefer UTC. Local bounds are converted to UTC; Unspecified means UTC. Ranges compare the transmitted seconds.</remarks>
     public Task<RestCallResult<GateEarnFixedTermHistoryPage>> GetFixedTermHistoryAsync(GateEarnFixedTermHistoryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (!Enum.IsDefined(typeof(GateEarnFixedTermHistoryType), request.Type))
+            throw new ArgumentOutOfRangeException(nameof(request.Type));
+        if (request.Page <= 0 || request.Limit <= 0) throw new ArgumentException("Page and limit must be positive", nameof(request));
+        if (request.OrderId <= 0) throw new ArgumentOutOfRangeException(nameof(request.OrderId));
+        if (request.ProductId <= 0) throw new ArgumentOutOfRangeException(nameof(request.ProductId));
+
         var parameters = new ParameterCollection
         {
             { "type", ((int)request.Type).ToString(CultureInfo.InvariantCulture) },

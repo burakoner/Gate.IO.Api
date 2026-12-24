@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 36, CR-15 and review of turns 33–36)
+  - [Fixed Term](README.md#fixed-term-acknowledgements-and-recovery): all six calls require explicit Gate code zero. Subscription requires a positive order ID; an ID on failure is for reconciliation only. Early redemption requires an explicit empty data object. Never automatically retry unconfirmed writes.
+  - Invalid requests fail before HTTP. Validate actual lists, required fields, order/product ID filters, exact decimal strings and Unix seconds on REST responses. No public signature or package version changes.
+  - Release build clean; 3,441 offline tests passed. [Three findings remain](EXECUTION_PLAN.md#remaining-release-work), including [Spot response risks](README.md#spot-placement-acknowledgements) on both placement routes.
+
 - Unreleased - 24 December 2026 (development turn 35, CR-06)
   - [History timestamps](README.md#history-timestamps): nine Stock Options, Earn and Launch queries now send the correct UTC instant for Local inputs. Unspecified means UTC. The client compares the rounded seconds sent and rejects reversed ranges before HTTP. Remove manual offset workarounds.
   - Saving Stock Options, Stock Dual and Launch response timestamps no longer shifts untagged UTC values by the machine offset. No public signature or version changes.

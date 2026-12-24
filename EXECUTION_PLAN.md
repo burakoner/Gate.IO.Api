@@ -2,7 +2,29 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 35, 24 December 2026
+## Current turn — 36, 24 December 2026
+
+**NO-GO.** CR-15 closed. 13 of 16 findings addressed. CR-16, CR-07 and CR-12 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201; package version stays 4.106.144.
+
+- **CR-15 — Fixed Term.** Reproduced HTTP 200 with `code:7` passing five calls and duplicate `code:7, code:0` passing the sixth. One reader now checks the original envelope in both RawResponse modes. Require an explicit integer zero; preserve business errors, HTTP status and raw-response preference without automatically retrying.
+- Checked [products](https://www.gate.com/docs/developers/apiv4/en/earn/#get-product-list), [single currency](https://www.gate.com/docs/developers/apiv4/en/earn/#get-product-list-by-single-currency), [subscriptions](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-list) and [history](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-history). Require a real list even when history marks it optional. Validate required metadata, counts, history fields and nested subscription records. Reject invalid request IDs, amounts, selections, pagination and unsafe currency path segments before HTTP. Keep the documented zero coupon example.
+- For [subscription](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription), require a positive Int64 order ID; on unconfirmed writes preserve only a unique trustworthy ID for reconciliation. For [redemption](https://www.gate.com/docs/developers/apiv4/en/earn/#redeem), require an explicit empty data object. These user-approved requirements are stricter than the optional response properties. Of eight Gate examples replayed offline, six passed. The subscription example with zero ID and the history placeholder with one empty record and zero total intentionally fail. [Recovery guidance](README.md#fixed-term-acknowledgements-and-recovery).
+
+### Retrospective — turns 33–36
+
+- **33–34 / CR-13 and CR-14:** Rechecked [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders) requests, saved choices, TP/SL, RPI and response correlation. The submission guards and sparse ACK rules stand. Two high-risk gaps remain in response comparisons (below). Reproduced each independently on both routes with a recording handler. Added an explicit [warning](README.md#spot-placement-acknowledgements).
+- **35 / CR-06:** Rechecked nine query ranges and the UTC response writers. No new regression found in the changes. Reconfirmed [Earn](https://www.gate.com/docs/developers/apiv4/en/earn/#dual-investment-order-list) and the [Stock Options](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptionorderhistory) and [Launch](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md) SDK parameter names. Direct website pages for the latter two remained unavailable; see the pinned OpenAPI and unit limitations under turn 35.
+- **36 / CR-15:** Reproduced and fixed `order_id=11` returning 22 on both private GETs. Require all supplied order and product ID filters on every row; fail the whole page on mismatch. A true empty page still passes. Reject error rows and non-exact financial strings (`"1,00"` became 100 and `"1e-60"` became zero). Read documented Unix seconds without guessing units: zero was lost and 253402300799 became 1978. Changes scoped to Fixed Term REST, not saved DTOs.
+
+Verification: 66 of the first 70 cases failed before the fix. 101 new cases, 818 focused tests and 3,441 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No exchange requests, PublicIntegration, LiveCapture, publication or push.
+
+### Remaining release work
+
+- Turn 37 — **CR-16 (high):** Verify returned Spot execution and funding choices first. On both routes, submitted `poc` vs returned `ioc`, `use_earn:false` vs true and numeric `auto_repay:2` (read as true) each produced success. Check present flags and choices against documented type, nullable and write-only semantics and submitted values. Preserve sparse ACK, per-row results, reconciliation and no retry.
+- Turn 38 — **CR-07 (high):** Exact response amounts and numeric-token precision limits outside Fixed Term. Both Spot routes read `filled_total:"1,00"` as 100 and accepted amount 0.1 / price 67000 for 0.001 / 65000. By user decision, compare echoed amounts and limit prices numerically. On valid but different values fail with reconciliation data. Do not compare missing ACK fields or execution prices. Check related financial decimals.
+- Turn 39 — **CR-12:** Decide how to prevent unintended [TradFi protection removal](README.md#tradfi-cfd-migration) when TP/SL is omitted or zero. Reassess release readiness and version only after blockers are resolved.
+
+## Development turn 35, 24 December 2026
 
 **NO-GO.** CR-06 closed. Ten of the original twelve findings plus CR-13 and CR-14 addressed. CR-07, CR-12 and new CR-15 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201; package version stays 4.106.144.
 
@@ -11,12 +33,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - For the 17 Unix-second response fields in those modules and HODLer/CandyDrop UTC text writers, untagged values no longer shift by the host offset when saved. Keep JSON subsecond truncation separate from request rounding. [Migration notes](README.md#history-timestamps).
 
 Verification: 38 of 60 new cases failed before the fix on a UTC+03 host. All 60 now pass; 390 focused and 3,340 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No live requests, PublicIntegration, LiveCapture, publication or push.
-
-### Remaining release work
-
-- Turn 36 — **CR-15 (high), Fixed Term business errors.** User requested a separate turn. Prioritize before CR-07 because two writes are affected. Fake HTTP 200 with `{"code":7,"message":"denied"}` produced `Success=true` for [history](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription-history), [subscription](https://www.gate.com/docs/developers/apiv4/en/earn/#subscription) and [early redemption](https://www.gate.com/docs/developers/apiv4/en/earn/#redeem), even synthesizing a non-null redemption result. Gate documents code zero as success. Check all five operations sharing `SendFixedTermDataRequestAsync`, including product-by-asset and lend list. Verify required evidence per endpoint, missing/ambiguous envelopes, both RawResponse modes, no retry and preservation of usable write identities. **Review turns 33–36, docs and this plan at the end of turn 36.**
-- Turn 37 (subject to review) — **CR-07:** exact amounts and numeric-token precision limits. Reproduced `filled_total: "1,00"` becoming 100 on single Spot placement. Check both routes and related decimals. Confirm policy before treating a different but valid echoed amount or limit price as a mismatch.
-- Turn 38 (subject to review) — **CR-12:** TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
 
 ## Development turn 34, 24 December 2026
 
@@ -232,7 +248,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 35. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
+- Current catch-up development turn: 36. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32 and 36 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 40 or before release, whichever comes first.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
