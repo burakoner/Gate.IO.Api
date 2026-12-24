@@ -21,8 +21,8 @@ public record GateStockPosition
     [JsonProperty("fx_rate")]
     public decimal FxRate { get; set; }
     /// <summary>Gets or sets the trading status.</summary>
-    [JsonProperty("trade_status"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradingStatus TradingStatus { get; set; }
+    [JsonProperty("trade_status"), JsonConverter(typeof(GateStockTradingStatusConverter))]
+    public GateStockTradingStatus TradingStatus { get; set; } = GateStockTradingStatus.Unknown;
     /// <summary>Gets or sets the symbol description.</summary>
     [JsonProperty("symbol_desc")]
     public string Description { get; set; }

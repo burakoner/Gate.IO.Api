@@ -504,4 +504,13 @@ public class EarnStockDualTests
         Assert.Empty((await orders.Earn.GetStockDualInvestmentOrdersAsync()).Data);
         Assert.Empty(Sent(third, "stock/orders").RequestUri.Query);
     }
+
+    [Fact]
+    public void Saved_stock_dual_choices_and_counters_round_trip_through_jobject()
+    {
+        var instruction = new GateEarnStockDualOrderRequest { PlanId = Id, Amount = 1.5m, HitStock = false, HitSpot = true };
+        Assert.Equal(instruction, JObject.FromObject(instruction).ToObject<GateEarnStockDualOrderRequest>());
+        var plan = new GateEarnStockDualRecommendation { Id = Id, Category = 1 };
+        Assert.Equal(plan, JObject.FromObject(plan).ToObject<GateEarnStockDualRecommendation>());
+    }
 }

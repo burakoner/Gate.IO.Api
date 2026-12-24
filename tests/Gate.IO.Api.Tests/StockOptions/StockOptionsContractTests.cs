@@ -608,4 +608,13 @@ public class StockOptionsContractTests
         Assert.Null(contracts.Data.Data.Total);
         Assert.Equal("?underlying=AAPL", handler.Requests.Last().RequestUri.Query);
     }
+
+    [Fact]
+    public void Numeric_side_and_trade_mode_survive_in_memory_json_round_trip()
+    {
+        var filter = new GateStockOptionCancelOrdersRequest { Side = GateStockOptionOrderSide.Sell, Symbol = Symbol };
+        Assert.Equal(filter, JObject.FromObject(filter).ToObject<GateStockOptionCancelOrdersRequest>());
+        var contract = new GateStockOptionContract { TradeMode = GateStockOptionTradeMode.BuyAndSell, PricePrecision = 2 };
+        Assert.Equal(contract, JObject.FromObject(contract).ToObject<GateStockOptionContract>());
+    }
 }

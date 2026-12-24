@@ -96,15 +96,14 @@ public record GateStockSymbolDetails
     [JsonProperty("commission_rate")]
     public decimal CommissionRate { get; set; }
     /// <summary>Gets or sets the trading status.</summary>
-    [JsonProperty("trade_status"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradingStatus TradingStatus { get; set; }
-    /// <summary>Gets or sets the example-only status value when Gate returns it.</summary>
-    /// <remarks>This field appears in the official response example but is absent from the published schema and current production payloads.</remarks>
-    [JsonProperty("status")]
+    [JsonProperty("trade_status"), JsonConverter(typeof(GateStockTradingStatusConverter))]
+    public GateStockTradingStatus TradingStatus { get; set; } = GateStockTradingStatus.Unknown;
+    /// <summary>Legacy example-only status. Use TradingStatus for the current session.</summary>
+    [JsonProperty("status", NullValueHandling = NullValueHandling.Ignore)]
     public string Status { get; set; }
     /// <summary>Gets or sets the trading permission mode.</summary>
-    [JsonProperty("trade_mode"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradeMode TradeMode { get; set; }
+    [JsonProperty("trade_mode"), JsonConverter(typeof(GateStockTradeModeConverter))]
+    public GateStockTradeMode TradeMode { get; set; } = GateStockTradeMode.Unknown;
     /// <summary>Gets or sets the order fill timing.</summary>
     [JsonProperty("order_fill_timing"), JsonConverter(typeof(MapConverter))]
     public GateStockOrderFillTiming OrderFillTiming { get; set; }

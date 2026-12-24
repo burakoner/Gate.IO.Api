@@ -17,8 +17,8 @@ public record GateStockOrderRequest
     public GateStockTradingSession TradingSession { get; set; }
     /// <summary>Gets or sets the time in force. The current API supports day orders only.</summary>
     public GateStockTimeInForce TimeInForce { get; set; } = GateStockTimeInForce.Day;
-    /// <summary>Gets or sets the limit price.</summary>
+    /// <summary>Positive price for limit orders; omit for market orders.</summary>
     public decimal? Price { get; set; }
-    /// <summary>Gets or sets the client order identifier.</summary>
+    /// <summary>Optional client order ID: at most 30 Unicode characters, with no surrounding whitespace. Blank is omitted.</summary>
     public string ClientOrderId { get; set; }
 }

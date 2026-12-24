@@ -11,7 +11,7 @@ internal sealed class GateStockOptionEnumConverter<T> : JsonConverter where T : 
         if (target != type && reader.TokenType == JsonToken.Null) return null;
         if (IsNumber(target))
         {
-            if (reader.TokenType == JsonToken.Integer && reader.Value is long n && n >= 0 && n <= int.MaxValue
+            if (GateStrictValueConverter.TryReadInteger(reader, out var n) && n >= 0 && n <= int.MaxValue
                 && Enum.IsDefined(target, (int)n))
                 return Enum.ToObject(target, (int)n);
         }

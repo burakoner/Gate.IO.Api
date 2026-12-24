@@ -8,7 +8,7 @@
       "fx_rate": "1",
       "symbol_desc": "Apple Inc.",
       "trade_status": "open",
-      "trade_mode": 4,
+      "trade_mode": 3,
       "price_type": "limit",
       "side": 2,
       "status": 1,

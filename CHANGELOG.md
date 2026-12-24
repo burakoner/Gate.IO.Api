@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 28, Stock and catch-up review)
+  - Reconciled the five [v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog) endpoints with [Stock](https://www.gate.com/docs/developers/apiv4/en/stock/). Added overnight status and unknown status/permission handling without losing open orders. Require exact decimal strings, actual lists and an unambiguous placement ID.
+  - [Stock callers](README.md#stock-trading): check the 30-character client ID limit, whitespace rules, market price rejection and stricter query filters. Existing public signatures are unchanged.
+  - Fixed reading saved Int32 and Int64 JSON integer tokens in Earn, Launch and Stock Options. Release build clean; 2,915 offline tests passed. [Execution plan](EXECUTION_PLAN.md): all 42 published entries after 144 through 201 addressed, with verification limits. No package version change.
+
 - Unreleased - 24 December 2026 (development turn 27, Stock Options and review)
   - Completed the remaining [v4.106.182](https://www.gate.com/docs/developers/apiv4/en/#changelog) group with 15 [Stock Options endpoints](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md). See [usage and safety](README.md#stock-options) for explicit closing instructions, absolute order quantities, filtered vs all-order cancellation and reconciliation of mismatched IDs.
   - Reviewed Earn and Launch acknowledgements: reject conflicting placement states, ambiguous redemption previews, extra JSON documents and contradictory Launch confirmations. No automatic retries.

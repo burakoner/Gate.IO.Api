@@ -525,4 +525,11 @@ public class LaunchContractTests
             Assert.Null(result.Error!.Data);
         }
     }
+
+    [Fact]
+    public void Integral_launch_fields_survive_in_memory_json_round_trip()
+    {
+        var item = new GateCandyDropPrizePool { PrizePoolType = 1, PrizeAll = 2.13m };
+        Assert.Equal(item, JObject.FromObject(item).ToObject<GateCandyDropPrizePool>());
+    }
 }

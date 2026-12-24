@@ -19,7 +19,7 @@ internal sealed class GateEarnDualSwitchConverter : JsonConverter<bool?>
     public override bool? ReadJson(JsonReader reader, Type type, bool? existing, bool hasExisting, JsonSerializer serializer)
     {
         if (reader.TokenType == JsonToken.Null) return null;
-        if (reader.TokenType == JsonToken.Integer && reader.Value is long flag && flag is 0 or 1) return flag == 1;
+        if (GateStrictValueConverter.TryReadInteger(reader, out var flag) && flag is 0 or 1) return flag == 1;
         throw new JsonSerializationException("Expected 0 or 1 for a stock dual instruction");
     }
 
@@ -39,7 +39,7 @@ internal sealed class GateEarnDualValueConverter : JsonConverter
     {
         if (reader.TokenType == JsonToken.Null && type != typeof(long)) return null;
         if (type == typeof(string) && reader.TokenType == JsonToken.String) return reader.Value;
-        if (reader.TokenType == JsonToken.Integer && reader.Value is long number)
+        if (GateStrictValueConverter.TryReadInteger(reader, out var number))
         {
             if (type == typeof(long) || type == typeof(long?)) return number;
             if (type == typeof(int?) && number >= int.MinValue && number <= int.MaxValue) return (int)number;

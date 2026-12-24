@@ -436,6 +436,239 @@ public class StockRequestConstructionTests
         AssertRequest(Assert.Single(handler.Requests), HttpMethod.Delete, "/api/v4/stock/orders/123456", signed: true);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Overnight_is_a_response_status_on_all_four_routes(bool raw)
+    {
+        var handler = new RecordingHttpMessageHandler(request =>
+        {
+            var name = request.RequestUri!.AbsolutePath.Split('/').Last();
+            var fixture = JsonFixture.Parse($"Docs/Stock/{(name == "detail" ? "symbol_details" : name)}.success.json");
+            var row = (JObject)fixture["data"]!["list"]![0]!;
+            row["trade_status"] = "night_market";
+            if (name == "detail") row["status"] = "open"; // Historical example, not the session field.
+            if (name == "positions") row["extended_last_price"] = null;
+            return JsonResponse(fixture.ToString(Formatting.None));
+        });
+        using var client = new GateRestApiClient(new GateRestApiClientOptions { HttpClient = new HttpClient(handler), RawResponse = raw });
+        client.SetApiCredentials("key", "secret");
+        var symbols = await client.Stock.GetSymbolsAsync();
+        var details = await client.Stock.GetSymbolDetailsAsync();
+        var orders = await client.Stock.GetOrdersAsync();
+        var positions = await client.Stock.GetPositionsAsync();
+        Assert.True(symbols.Success, symbols.Error?.ToString());
+        Assert.True(details.Success, details.Error?.ToString());
+        Assert.True(orders.Success, orders.Error?.ToString());
+        Assert.True(positions.Success, positions.Error?.ToString());
+        Assert.Equal(GateStockTradingStatus.NightMarket, Assert.Single(symbols.Data.List).TradingStatus);
+        var detail = Assert.Single(details.Data.List);
+        Assert.Equal(GateStockTradingStatus.NightMarket, detail.TradingStatus);
+        Assert.Equal("open", detail.Status);
+        var order = Assert.Single(orders.Data);
+        Assert.Equal(GateStockTradingStatus.NightMarket, order.TradingStatus);
+        Assert.Equal(GateStockTradeMode.Unknown, order.TradeMode);
+        var position = Assert.Single(positions.Data);
+        Assert.Equal(GateStockTradingStatus.NightMarket, position.TradingStatus);
+        Assert.Null(position.ExtendedLastPrice);
+        Assert.Equal(4, handler.Requests.Count);
+        AssertRequest(handler.Requests[0], HttpMethod.Get, "/api/v4/stock/symbols", false);
+        AssertRequest(handler.Requests[1], HttpMethod.Get, "/api/v4/stock/symbols/detail", false);
+        AssertRequest(handler.Requests[2], HttpMethod.Get, "/api/v4/stock/orders", true);
+        AssertRequest(handler.Requests[3], HttpMethod.Get, "/api/v4/stock/positions", true);
+    }
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("ç")]
+    [InlineData("🚀")]
+    public async Task Both_overloads_count_client_ids_as_unicode_characters(string unit)
+    {
+        var handler = FixtureHandler("Docs/Stock/order_id.success.json");
+        using var client = CreateSignedClient(handler);
+        var id = string.Concat(Enumerable.Repeat(unit, 30));
+        var order = new GateStockOrderRequest
+        {
+            Symbol = "AAPL", Volume = 1.25m, Side = GateStockOrderSide.Buy, PriceType = GateStockOrderPriceType.Limit,
+            Price = 200.12m, TradingSession = GateStockTradingSession.All, ClientOrderId = id,
+        };
+        Assert.True((await client.Stock.PlaceOrderAsync(order)).Success);
+        Assert.True((await client.Stock.PlaceOrderAsync("AAPL", GateStockOrderSide.Sell, 1m,
+            GateStockOrderPriceType.Market, GateStockTradingSession.Regular, clientOrderId: id)).Success);
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.PlaceOrderAsync(order with { ClientOrderId = id + unit }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.PlaceOrderAsync("AAPL", GateStockOrderSide.Sell,
+            1m, GateStockOrderPriceType.Market, GateStockTradingSession.Regular, clientOrderId: id + unit));
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, wire =>
+        {
+            AssertRequest(wire, HttpMethod.Post, "/api/v4/stock/orders", true);
+            Assert.Equal(id, (string?)JObject.Parse(wire.Content)["client_order_id"]);
+        });
+    }
+
+    [Fact]
+    public async Task Invalid_client_ids_and_priced_market_orders_fail_before_io()
+    {
+        var handler = FixtureHandler("Docs/Stock/order_id.success.json");
+        using var client = CreateSignedClient(handler);
+        var order = new GateStockOrderRequest
+        {
+            Symbol = "AAPL", Side = GateStockOrderSide.Buy, Volume = 1m,
+            PriceType = GateStockOrderPriceType.Market, TradingSession = GateStockTradingSession.Regular,
+        };
+        foreach (var id in new[] { " id", "id ", "\tid", "id\u00a0", "id\ud800", "\udc00x", "\ud800x" })
+            await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.PlaceOrderAsync(order with { ClientOrderId = id }));
+        foreach (var price in new[] { 0m, 1m, -1m })
+            await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.PlaceOrderAsync(order with { Price = price }));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("a b")]
+    public async Task Blank_client_ids_are_omitted_and_internal_spaces_preserved(string? id)
+    {
+        var handler = FixtureHandler("Docs/Stock/order_id.success.json");
+        using var client = CreateSignedClient(handler);
+        var result = await client.Stock.PlaceOrderAsync("AAPL", GateStockOrderSide.Buy, 0.000000000000000000001m,
+            GateStockOrderPriceType.Limit, GateStockTradingSession.All, 10.0000000000000000000000001m, id);
+        Assert.True(result.Success, result.Error?.ToString());
+        var wire = Assert.Single(handler.Requests);
+        AssertRequest(wire, HttpMethod.Post, "/api/v4/stock/orders", true);
+        var body = JObject.Parse(wire.Content);
+        Assert.Equal("0.000000000000000000001", (string?)body["volume"]);
+        Assert.Equal("10.0000000000000000000000001", (string?)body["price"]);
+        if (string.IsNullOrWhiteSpace(id)) Assert.Null(body["client_order_id"]);
+        else Assert.Equal(id, (string?)body["client_order_id"]);
+    }
+
+    [Theory]
+    [InlineData("""{"data":{"id":""}}""")]
+    [InlineData("""{"data":{"id":"  "}}""")]
+    [InlineData("""{"data":{"id":123}}""")]
+    [InlineData("""{"data":{"id":"A","id":"B"}}""")]
+    [InlineData("""{"data":{"id":"A","Id":"B"}}""")]
+    [InlineData("""{"data":{"id":"A","success":false}}""")]
+    [InlineData("""{"success":false,"data":{"id":"A"}}""")]
+    [InlineData("""{"id":"B","data":{"id":"A"}}""")]
+    [InlineData("""{"message":"Order rejected","data":{"id":"A"}}""")]
+    [InlineData("""{"data":{"id":"A"}}{"label":"INVALID_ARGUMENT"}""")]
+    [InlineData("""{"label":"REJECTED","label":"","data":{"id":"A"}}""")]
+    [InlineData("""{"label":"REJECTED","data":{"id":"A"}}""")]
+    [InlineData("""{"data":null}""")]
+    [InlineData("""{"data":{}}""")]
+    [InlineData("{}")]
+    [InlineData("")]
+    public async Task Unconfirmed_stock_placements_never_report_success_or_retry(string response)
+    {
+        foreach (var raw in new[] { false, true })
+        {
+            var handler = new RecordingHttpMessageHandler(_ => JsonResponse(response));
+            using var client = new GateRestApiClient(new GateRestApiClientOptions { HttpClient = new HttpClient(handler), RawResponse = raw });
+            client.SetApiCredentials("key", "secret");
+            var result = await client.Stock.PlaceOrderAsync("AAPL", GateStockOrderSide.Sell, 1m,
+                GateStockOrderPriceType.Market, GateStockTradingSession.Regular);
+            Assert.False(result.Success, response);
+            Assert.Null(result.Data);
+            AssertRequest(Assert.Single(handler.Requests), HttpMethod.Post, "/api/v4/stock/orders", true);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"data":{"list":[]}}""", true)]
+    [InlineData("""{"data":{"list":[null]}}""", false)]
+    [InlineData("""{"data":{"list":[{}]}}""", false)]
+    [InlineData("""{"data":{"list":null}}""", false)]
+    [InlineData("""{"data":{}}""", false)]
+    [InlineData("""{"data":null}""", false)]
+    [InlineData("{}", false)]
+    public async Task Empty_stock_lists_are_distinct_from_missing_or_invalid_data(string response, bool expected)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(response));
+        using var client = CreateSignedClient(handler);
+        Assert.Equal(expected, (await client.Stock.GetSymbolsAsync()).Success);
+        Assert.Equal(expected, (await client.Stock.GetSymbolDetailsAsync()).Success);
+        Assert.Equal(expected, (await client.Stock.GetOrdersAsync()).Success);
+        Assert.Equal(expected, (await client.Stock.GetPositionsAsync()).Success);
+        Assert.Equal(4, handler.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Stock_wire_amounts_must_not_round_or_underflow(bool raw)
+    {
+        const string valid = """
+            {"data":{"list":[{"symbol":"AAPL","volume":"1.0000000000000000000000000001",
+              "transfer_out_pending_qty":"0.0000000000000000000000000001","extended_last_price":null}]}}
+            """;
+        var replies = new Queue<string>([valid, valid.Replace("1.0000000000000000000000000001", "1e-29")]);
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(replies.Dequeue()));
+        using var client = new GateRestApiClient(new GateRestApiClientOptions { HttpClient = new HttpClient(handler), RawResponse = raw });
+        client.SetApiCredentials("key", "secret");
+        var result = await client.Stock.GetPositionsAsync();
+        Assert.True(result.Success, result.Error?.ToString());
+        var position = Assert.Single(result.Data);
+        Assert.Equal(1.0000000000000000000000000001m, position.Volume);
+        Assert.Equal(0.0000000000000000000000000001m, position.TransferOutPendingQuantity);
+        Assert.Null(position.ExtendedLastPrice);
+        var invalid = await client.Stock.GetPositionsAsync();
+        Assert.False(invalid.Success);
+        Assert.Null(invalid.Data);
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(400)]
+    [InlineData(429)]
+    [InlineData(500)]
+    public async Task Rejected_stock_orders_retain_label_and_status_without_replay(int status)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage((System.Net.HttpStatusCode)status)
+        {
+            Content = new StringContent("""{"label":"INVALID_ARGUMENT","message":"rejected","data":null,"timestamp":1783411200000}""",
+                Encoding.UTF8, "application/json"),
+        });
+        using var client = CreateSignedClient(handler);
+        var result = await client.Stock.PlaceOrderAsync("AAPL", GateStockOrderSide.Buy, 1m,
+            GateStockOrderPriceType.Limit, GateStockTradingSession.All, 100m, "private-id");
+        Assert.False(result.Success);
+        Assert.Equal("INVALID_ARGUMENT", result.Error!.Data);
+        Assert.Equal((System.Net.HttpStatusCode)status, result.Response!.StatusCode);
+        Assert.DoesNotContain("private-id", result.Request!.Body);
+        AssertRequest(Assert.Single(handler.Requests), HttpMethod.Post, "/api/v4/stock/orders", true);
+    }
+
+    [Fact]
+    public async Task Invalid_stock_filters_cannot_disappear_from_a_query()
+    {
+        var handler = FixtureHandler("Docs/Stock/empty.success.json");
+        using var client = CreateSignedClient(handler);
+        const GateStockExchange unknown = (GateStockExchange)100;
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.GetSymbolsAsync(new() { Exchange = unknown }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.GetSymbolDetailsAsync(new() { Exchange = unknown }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.GetPositionsAsync(new() { Exchange = unknown }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.GetPositionsAsync(new() { PnlCalculationType = 0 }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => client.Stock.GetPositionsAsync(new() { PnlPriceType = 0 }));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Theory]
+    [InlineData("""{"order_id":"9007199254740993","trade_mode":3}""", true)]
+    [InlineData("""{"order_id":1.5}""", false)]
+    [InlineData("""{"order_id":" "}""", false)]
+    [InlineData("""{"order_id":"123","order_id":"456"}""", false)]
+    public async Task Active_order_identity_must_not_be_coerced(string row, bool expected)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse("{\"data\":{\"list\":[" + row + "]}}"));
+        using var client = CreateSignedClient(handler);
+        var orders = await client.Stock.GetOrdersAsync();
+        Assert.Equal(expected, orders.Success);
+        if (expected) Assert.Equal("9007199254740993", Assert.Single(orders.Data).OrderId);
+    }
+
     private static RecordingHttpMessageHandler FixtureHandler(string path)
         => new(_ => JsonResponse(JsonFixture.Read(path)));
 

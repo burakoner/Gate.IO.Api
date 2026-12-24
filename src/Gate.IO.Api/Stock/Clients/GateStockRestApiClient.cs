@@ -22,6 +22,68 @@ public class GateStockRestApiClient
         this.leadTrading = leadTrading;
     }
 
+    private Dictionary<string, string> Headers(string endpoint) => leadTrading && endpoint != "transactions"
+        ? new Dictionary<string, string> { ["x-gate-trader-copy-type"] = "stock_copy" }
+        : null;
+
+    // Inspect the original JSON before default-initialized lists or string coercion hide missing data.
+    private async Task<RestCallResult<T>> SendTradingRequestAsync<T>(
+        string endpoint, HttpMethod method, CancellationToken ct, bool signed = false,
+        ParameterCollection queryParameters = null, ParameterCollection bodyParameters = null) where T : class
+    {
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings
+        {
+            CheckAdditionalContent = true,
+            DateParseHandling = DateParseHandling.None,
+            Converters = { new GateSensitiveEnvelopeConverter(), new GateStockAmountConverter() },
+        });
+        var result = await Root.SendRequestInternal<JToken>(Root.GetUrl(Api, V4, Stock, endpoint), method, ct,
+            signed, queryParameters, bodyParameters, Headers(endpoint), deserializer: serializer).ConfigureAwait(false);
+        if (bodyParameters != null && result.Request != null) result.Request.Body = "[stock instruction omitted]";
+        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid or incomplete stock response", null));
+        if (!result.Success) return result.Error is DeserializeError ? Invalid() : result.As<T>(null);
+
+        try
+        {
+            var token = result.Data;
+            if (!string.IsNullOrEmpty(result.Raw))
+            {
+                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
+                token = serializer.Deserialize<JToken>(reader);
+            }
+
+            if (token is not JObject root || root["label"]?.Type is not (null or JTokenType.String)) return Invalid();
+            var label = (string)root["label"];
+            if (!string.IsNullOrEmpty(label))
+                return result.AsError<T>(new ServerError(0, root["message"]?.Type == JTokenType.String
+                    ? (string)root["message"] : label, label));
+            if (root["data"] is not JObject data || root["timestamp"]?.Type is not (null or JTokenType.Integer)
+                || root.Descendants().OfType<JProperty>().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
+                return Invalid();
+
+            if (method == HttpMethod.Post)
+            {
+                // Only data and timestamp are documented on placement success. A conflicting
+                // top-level acknowledgement must not be hidden by an otherwise valid data.id.
+                if (root.Properties().Any(p => p.Name is not ("data" or "timestamp"))
+                    || data.Count != 1 || data["id"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)data["id"]))
+                    return Invalid();
+            }
+            else
+            {
+                if (data["list"] is not JArray list || list.Any(x => x is not JObject { HasValues: true }))
+                    return Invalid();
+                if (endpoint == "orders" && list.Any(row => row["order_id"]?.Type != JTokenType.String
+                    || string.IsNullOrWhiteSpace((string)row["order_id"])))
+                    return Invalid();
+                if (endpoint is "orders" or "positions") return result.As(list.ToObject<T>(serializer));
+            }
+            return result.As(data.ToObject<T>(serializer));
+        }
+        catch (JsonException) { return Invalid(); }
+        catch (OverflowException) { return Invalid(); }
+    }
+
     private async Task<RestCallResult<T>> SendDataRequestAsync<T>(
         string endpoint,
         HttpMethod method,
@@ -30,9 +92,6 @@ public class GateStockRestApiClient
         ParameterCollection queryParameters = null,
         ParameterCollection bodyParameters = null) where T : class
     {
-        var headers = leadTrading && endpoint != "transactions"
-            ? new Dictionary<string, string> { ["x-gate-trader-copy-type"] = "stock_copy" }
-            : null;
         var result = await Root.SendRequestInternal<GateStockResponse<T>>(
             Root.GetUrl(Api, V4, Stock, endpoint),
             method,
@@ -40,7 +99,7 @@ public class GateStockRestApiClient
             signed,
             queryParameters,
             bodyParameters,
-            headerParameters: headers).ConfigureAwait(false);
+            headerParameters: Headers(endpoint)).ConfigureAwait(false);
 
         if (!result.Success)
             return result.As<T>(default);
@@ -148,6 +207,7 @@ public class GateStockRestApiClient
     public Task<RestCallResult<GateStockPage<GateStockSymbol>>> GetSymbolsAsync(GateStockSymbolQueryRequest request = null, CancellationToken ct = default)
     {
         request ??= new GateStockSymbolQueryRequest();
+        ValidateFilter(request.Exchange, nameof(request.Exchange));
         ValidatePage(request.Page, request.PageSize);
 
         var parameters = new ParameterCollection();
@@ -157,7 +217,7 @@ public class GateStockRestApiClient
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("page_size", request.PageSize);
 
-        return SendDataRequestAsync<GateStockPage<GateStockSymbol>>("symbols", HttpMethod.Get, ct, queryParameters: parameters);
+        return SendTradingRequestAsync<GateStockPage<GateStockSymbol>>("symbols", HttpMethod.Get, ct, queryParameters: parameters);
     }
 
     /// <summary>
@@ -166,6 +226,7 @@ public class GateStockRestApiClient
     public Task<RestCallResult<GateStockPage<GateStockSymbolDetails>>> GetSymbolDetailsAsync(GateStockSymbolDetailsQueryRequest request = null, CancellationToken ct = default)
     {
         request ??= new GateStockSymbolDetailsQueryRequest();
+        ValidateFilter(request.Exchange, nameof(request.Exchange));
         ValidatePage(request.Page, request.PageSize);
 
         var parameters = new ParameterCollection();
@@ -174,7 +235,7 @@ public class GateStockRestApiClient
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("page_size", request.PageSize);
 
-        return SendDataRequestAsync<GateStockPage<GateStockSymbolDetails>>("symbols/detail", HttpMethod.Get, ct, queryParameters: parameters);
+        return SendTradingRequestAsync<GateStockPage<GateStockSymbolDetails>>("symbols/detail", HttpMethod.Get, ct, queryParameters: parameters);
     }
 
     /// <summary>
@@ -193,11 +254,11 @@ public class GateStockRestApiClient
     {
         var parameters = new ParameterCollection();
         parameters.AddOptional("symbol", string.IsNullOrWhiteSpace(symbol) ? null : symbol.Trim());
-        return SendListRequestAsync<GateStockOrder>("orders", HttpMethod.Get, ct, true, parameters);
+        return SendTradingRequestAsync<List<GateStockOrder>>("orders", HttpMethod.Get, ct, true, parameters);
     }
 
     /// <summary>
-    /// Place a stock order
+    /// Place a day order. Only limit orders take a price. Optional client IDs allow 30 Unicode characters.
     /// </summary>
     public Task<RestCallResult<GateStockOrderId>> PlaceOrderAsync(
         string symbol,
@@ -220,11 +281,12 @@ public class GateStockRestApiClient
         }, ct);
 
     /// <summary>
-    /// Place a stock order
+    /// Place a day order. Only limit orders take a price. Optional client IDs allow 30 Unicode characters.
     /// </summary>
     public Task<RestCallResult<GateStockOrderId>> PlaceOrderAsync(GateStockOrderRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
         ValidateRequired(request.Symbol, nameof(request.Symbol));
         if (request.Volume <= 0) throw new ArgumentOutOfRangeException(nameof(request.Volume), "Volume must be greater than zero.");
         if (!Enum.IsDefined(typeof(GateStockOrderSide), request.Side)) throw new ArgumentOutOfRangeException(nameof(request.Side));
@@ -237,6 +299,9 @@ public class GateStockRestApiClient
             throw new ArgumentException("Limit orders support the all trading session only.", nameof(request));
         if (request.PriceType == GateStockOrderPriceType.Market && request.TradingSession != GateStockTradingSession.Regular)
             throw new ArgumentException("Market orders support the regular trading session only.", nameof(request));
+        if (request.PriceType == GateStockOrderPriceType.Market && request.Price.HasValue)
+            throw new ArgumentException("Market orders cannot specify a price.", nameof(request.Price));
+        var clientOrderId = ValidateClientOrderId(request.ClientOrderId);
 
         var parameters = new ParameterCollection();
         parameters.AddString("volume", request.Volume);
@@ -246,9 +311,9 @@ public class GateStockRestApiClient
         parameters.AddEnum("trading_session", request.TradingSession);
         parameters.AddEnum("time_in_force", request.TimeInForce);
         parameters.AddOptionalString("price", request.Price);
-        parameters.AddOptional("client_order_id", string.IsNullOrWhiteSpace(request.ClientOrderId) ? null : request.ClientOrderId.Trim());
+        parameters.AddOptional("client_order_id", clientOrderId);
 
-        return SendDataRequestAsync<GateStockOrderId>("orders", HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendTradingRequestAsync<GateStockOrderId>("orders", HttpMethod.Post, ct, true, bodyParameters: parameters);
     }
 
     /// <summary>
@@ -322,6 +387,9 @@ public class GateStockRestApiClient
     public Task<RestCallResult<List<GateStockPosition>>> GetPositionsAsync(GateStockPositionQueryRequest request = null, CancellationToken ct = default)
     {
         request ??= new GateStockPositionQueryRequest();
+        ValidateFilter(request.PnlCalculationType, nameof(request.PnlCalculationType));
+        ValidateFilter(request.PnlPriceType, nameof(request.PnlPriceType));
+        ValidateFilter(request.Exchange, nameof(request.Exchange));
 
         var parameters = new ParameterCollection();
         parameters.AddOptionalEnum("pnl_calc_type", request.PnlCalculationType);
@@ -329,7 +397,7 @@ public class GateStockRestApiClient
         parameters.AddOptional("symbol", string.IsNullOrWhiteSpace(request.Symbol) ? null : request.Symbol.Trim());
         parameters.AddOptionalEnum("exchange", request.Exchange);
 
-        return SendListRequestAsync<GateStockPosition>("positions", HttpMethod.Get, ct, true, parameters);
+        return SendTradingRequestAsync<List<GateStockPosition>>("positions", HttpMethod.Get, ct, true, parameters);
     }
 
     /// <summary>
@@ -413,6 +481,31 @@ public class GateStockRestApiClient
     /// </summary>
     public Task<RestCallResult<List<GateStockFeeRate>>> GetFeeRatesAsync(CancellationToken ct = default)
         => SendListRequestAsync<GateStockFeeRate>("fee-rate", HttpMethod.Get, ct);
+
+    private static void ValidateFilter<T>(T? value, string name) where T : struct, Enum
+    {
+        if (value.HasValue && !Enum.IsDefined(typeof(T), value.Value))
+            throw new ArgumentOutOfRangeException(name);
+    }
+
+    private static string ValidateClientOrderId(string clientOrderId)
+    {
+        if (string.IsNullOrWhiteSpace(clientOrderId)) return null;
+        if (char.IsWhiteSpace(clientOrderId[0]) || char.IsWhiteSpace(clientOrderId[clientOrderId.Length - 1]))
+            throw new ArgumentException("Client order ID cannot begin or end with whitespace.", nameof(clientOrderId));
+
+        // Stock maxLength counts Unicode characters, not UTF-16 code units or UTF-8 bytes.
+        int count = 0;
+        for (int i = 0; i < clientOrderId.Length; i++)
+        {
+            if (++count > 30) throw new ArgumentException("Client order ID exceeds 30 characters.", nameof(clientOrderId));
+            if (!char.IsSurrogate(clientOrderId[i])) continue;
+            if (!char.IsSurrogatePair(clientOrderId, i))
+                throw new ArgumentException("Client order ID contains an invalid Unicode character.", nameof(clientOrderId));
+            i++;
+        }
+        return clientOrderId;
+    }
 
     private static string JoinValues(IEnumerable<string> values)
     {

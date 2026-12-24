@@ -20,4 +20,6 @@ public enum GateStockTradeMode
     /// <summary>Trading suspended.</summary>
     [Map("5")]
     Suspended = 5,
+    /// <summary>Missing or undocumented mode. Does not grant trading permission.</summary>
+    Unknown = -1,
 }

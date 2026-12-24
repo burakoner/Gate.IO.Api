@@ -57,11 +57,11 @@ public record GateStockSymbol
     [JsonProperty("asset_type"), JsonConverter(typeof(MapConverter))]
     public GateStockAssetType? AssetType { get; set; }
     /// <summary>Gets or sets the trading status.</summary>
-    [JsonProperty("trade_status"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradingStatus TradingStatus { get; set; }
+    [JsonProperty("trade_status"), JsonConverter(typeof(GateStockTradingStatusConverter))]
+    public GateStockTradingStatus TradingStatus { get; set; } = GateStockTradingStatus.Unknown;
     /// <summary>Gets or sets the trading permission mode.</summary>
-    [JsonProperty("trade_mode"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradeMode TradeMode { get; set; }
+    [JsonProperty("trade_mode"), JsonConverter(typeof(GateStockTradeModeConverter))]
+    public GateStockTradeMode TradeMode { get; set; } = GateStockTradeMode.Unknown;
     /// <summary>Gets or sets the order fill timing.</summary>
     [JsonProperty("order_fill_timing"), JsonConverter(typeof(MapConverter))]
     public GateStockOrderFillTiming OrderFillTiming { get; set; }

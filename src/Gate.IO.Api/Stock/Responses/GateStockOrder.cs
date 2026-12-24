@@ -24,11 +24,11 @@ public record GateStockOrder
     [JsonProperty("symbol_desc")]
     public string Description { get; set; }
     /// <summary>Gets or sets the trading status.</summary>
-    [JsonProperty("trade_status"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradingStatus TradingStatus { get; set; }
+    [JsonProperty("trade_status"), JsonConverter(typeof(GateStockTradingStatusConverter))]
+    public GateStockTradingStatus TradingStatus { get; set; } = GateStockTradingStatus.Unknown;
     /// <summary>Gets or sets the trading permission mode.</summary>
-    [JsonProperty("trade_mode"), JsonConverter(typeof(MapConverter))]
-    public GateStockTradeMode TradeMode { get; set; }
+    [JsonProperty("trade_mode"), JsonConverter(typeof(GateStockTradeModeConverter))]
+    public GateStockTradeMode TradeMode { get; set; } = GateStockTradeMode.Unknown;
     /// <summary>Gets or sets the price type.</summary>
     [JsonProperty("price_type"), JsonConverter(typeof(MapConverter))]
     public GateStockOrderPriceType PriceType { get; set; }

@@ -87,7 +87,7 @@ Authenticated private endpoints are covered by contract tests and request constr
 
 ## December 2026 migration (unreleased)
 
-The [execution plan](EXECUTION_PLAN.md) tracks the partial update from package 4.106.144 to the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) dated 24 December. Stock Options is implemented against the linked SDK specification. The ordinary Stock update in v4.106.201 is still pending.
+The [execution plan](EXECUTION_PLAN.md) records work on all 42 entries published in the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) after 4.106.144 through 4.106.201 (24 December 2026). These changes are unreleased. Launch and Stock Options were checked against Gate's SDK specification; their dedicated website references could not be verified.
 
 - **Bot:** [Strategy changes and recovery](#bot-strategies-and-recovery) cover saved request migration, wider counters, mandatory fixed-stop price basis and reconciliation of uncertain writes.
 - **CrossEx:** [Securities, capacity and prediction markets](#crossex-securities-capacity-and-prediction-markets) add signed prediction rules, new transfer restrictions and stricter REST snapshots. Check the migration notes before replaying saved requests.
@@ -160,6 +160,12 @@ if (optionContracts.Success)
 - A mismatched amendment, cancellation or detail ID returns an error with the returned identity retained in `result.Data.Data`. Reconcile via `GetOrderAsync` before acting again. `GetOrdersAsync` has no pagination (new/partially filled); `GetOrderHistoryAsync` covers filled, canceled and rejected orders, up to 100 per page, filtering creation time in Unix **seconds**. Cancellation does not undo fills. Never assume a failed or missing acknowledgement means nothing executed. No automatic retries.
 
 ## Stock trading
+
+The [Stock market data](https://www.gate.com/docs/developers/apiv4/en/stock/#query-symbol-list), open orders and positions can report `GateStockTradingStatus.NightMarket`. This is a response status, not an order session. Missing or unrecognized statuses and trading permissions map to `Unknown`. In particular, the [open-order example](https://www.gate.com/docs/developers/apiv4/en/stock/#query-open-order-list) uses mode `3`, which has no documented permission. The order stays visible; do not infer that trading is allowed.
+
+For [order placement](https://www.gate.com/docs/developers/apiv4/en/stock/#create-order), supply a positive price for a limit order and omit the price entirely for a market order. Optional `ClientOrderId` is limited to 30 Unicode code points, unlike the byte limit for Stock Options. Null or whitespace-only IDs are omitted. Leading or trailing whitespace on a nonblank ID is rejected, not trimmed. Existing Stock order IDs remain strings.
+
+The client rejects undefined exchange and PnL filters on the affected queries. Missing lists are errors, not empty portfolios. Placement expects only `data.id` and an optional `timestamp`. A missing ID or unexpected response fields leave the outcome unconfirmed. Reconcile orders and fills before resubmitting; the client does not retry.
 
 Stock limit orders require `GateStockTradingSession.All`; market orders require `GateStockTradingSession.Regular`. Only `day` time in force is supported. The [current Stock documentation](https://www.gate.com/docs/developers/apiv4/en/stock/) specifies 5 qps for the operations other than exchanges, whose limit is not stated. The wrapper does not enforce these limits automatically; pace requests in the consuming application. `GetFeeRatesAsync` returns Japanese and Korean stock fee rates.
 

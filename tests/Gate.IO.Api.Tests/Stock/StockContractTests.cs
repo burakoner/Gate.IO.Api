@@ -37,7 +37,13 @@ public class StockContractTests
         Assert.Equal("CS", detail.Category);
         Assert.Equal(GateStockAssetType.Stock, detail.AssetType);
         Assert.Equal(0.001m, detail.CommissionRate);
-        Assert.Equal("open", detail.Status);
+        Assert.Null(detail.Status);
+        Assert.Equal(GateStockTradingStatus.Open, detail.TradingStatus);
+        Assert.Equal(15m, detail.IpoPrice);
+        Assert.Equal("US0378331005", detail.Isin);
+        Assert.Equal(0.03m, symbol.LongBorrowingRate);
+        Assert.Null(symbol.ShortBorrowingRate);
+        Assert.Equal(0.45m, detail.LongMaintenanceMargin);
         Assert.Equal(200.11m, Assert.Single(orderBook.Bids).Price);
         Assert.Equal(200.12m, Assert.Single(orderBook.Asks).Price);
         Assert.Equal(0.001m, Assert.Single(feeRates).MakerFee);
@@ -53,6 +59,7 @@ public class StockContractTests
 
         var order = Assert.Single(orders);
         Assert.Equal("123456", order.OrderId);
+        Assert.Equal(GateStockTradeMode.Unknown, order.TradeMode);
         Assert.Equal(GateStockOrderPriceType.Limit, order.PriceType);
         Assert.Equal(GateStockOrderSide.Buy, order.Side);
         Assert.Equal(10m, order.Volume);
@@ -172,6 +179,44 @@ public class StockContractTests
         Assert.Null(assets.OptionPositionMarketValue);
         Assert.Null(assets.OptionPositionPnl);
         Assert.Null(assets.OptionTodayPnl);
+    }
+
+    [Theory]
+    [InlineData("pre_market", GateStockTradingStatus.PreMarket, 0)]
+    [InlineData("open", GateStockTradingStatus.Open, 1)]
+    [InlineData("post_market", GateStockTradingStatus.PostMarket, 2)]
+    [InlineData("closed", GateStockTradingStatus.Closed, 3)]
+    [InlineData("gt_lp", GateStockTradingStatus.GateLiquidityProvider, 4)]
+    [InlineData("night_market", GateStockTradingStatus.NightMarket, 5)]
+    public void Trading_status_round_trips_without_renumbering_legacy_sessions(string wire, GateStockTradingStatus expected, int number)
+    {
+        Assert.Equal(number, (int)expected);
+        Assert.Equal(wire, MapConverter.GetString(expected));
+        var json = new JObject { ["trade_status"] = wire };
+        var row = json.ToObject<GateStockPosition>()!;
+        Assert.Equal(expected, row.TradingStatus);
+        Assert.Equal(wire, (string?)JObject.FromObject(row)["trade_status"]);
+        Assert.Equal(new[] { GateStockTradingSession.Regular, GateStockTradingSession.All }, Enum.GetValues<GateStockTradingSession>());
+    }
+
+    [Theory]
+    [InlineData(0, GateStockTradeMode.Disabled)]
+    [InlineData(1, GateStockTradeMode.BuyOnly)]
+    [InlineData(2, GateStockTradeMode.SellOnly)]
+    [InlineData(3, GateStockTradeMode.Unknown)]
+    [InlineData(4, GateStockTradeMode.BuyAndSell)]
+    [InlineData(5, GateStockTradeMode.Suspended)]
+    [InlineData(6, GateStockTradeMode.Unknown)]
+    [InlineData(8, GateStockTradeMode.Unknown)]
+    public void Unknown_modes_do_not_grant_permission(int code, GateStockTradeMode expected)
+    {
+        var json = new JObject { ["trade_mode"] = code };
+        var symbol = json.ToObject<GateStockSymbol>()!;
+        Assert.Equal(expected, symbol.TradeMode);
+        Assert.Equal(expected, json.ToObject<GateStockSymbolDetails>()!.TradeMode);
+        Assert.Equal(expected, json.ToObject<GateStockOrder>()!.TradeMode);
+        Assert.Equal(GateStockTradingStatus.Unknown, symbol.TradingStatus);
+        Assert.Equal(expected, JObject.FromObject(symbol).ToObject<GateStockSymbol>()!.TradeMode);
     }
 
     private static void AssertJapaneseExchange<T>(string fixture)

@@ -22,7 +22,15 @@
       "is_ipo": false,
       "sell_price_protection": "0.1",
       "buy_price_protection": "0.1",
-      "symbol_descs": [{ "lang": "en", "value": "Apple Inc." }]
+      "symbol_descs": [{ "lang": "en", "value": "Apple Inc." }],
+      "margin_mode": 1,
+      "long_im": "0.25",
+      "long_mm": "0.45",
+      "short_im": "0.3",
+      "short_mm": "0.5",
+      "long_borrowing_rate": "0.03",
+      "short_borrowing_rate": "",
+      "isin": "US0378331005"
     }]
   },
   "timestamp": 1783411200000

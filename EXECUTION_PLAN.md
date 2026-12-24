@@ -2,7 +2,22 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 27, 24 December 2026
+## Current turn — 28, 24 December 2026
+
+[Gate v4.106.201](https://www.gate.com/docs/developers/apiv4/en/#changelog) closes the outstanding indexed work: **42 of 42 published entries after 4.106.144 through 4.106.201 addressed**. The index jumps from 199 to 201. Unlisted numbers are not independently verified releases. The package is still 4.106.144; this is not a release or live certification.
+
+- Checked [symbols](https://www.gate.com/docs/developers/apiv4/en/stock/#query-symbol-list), [details](https://www.gate.com/docs/developers/apiv4/en/stock/#query-symbol-details), [open orders](https://www.gate.com/docs/developers/apiv4/en/stock/#query-open-order-list), [placement](https://www.gate.com/docs/developers/apiv4/en/stock/#create-order) and [positions](https://www.gate.com/docs/developers/apiv4/en/stock/#query-current-position-list). Compared 14 query and eight body parameter occurrences, authentication, envelopes, paging, localized fields and response schemas. Matched all five successful examples to fixtures. Kept the optional historical symbol detail status for compatibility.
+- [Stock safety](README.md#stock-trading): overnight is a response status only. Keep the order when its mode is undocumented (including example value 3), without mapping it to any permission. Reject invalid query enums, priced market orders and padded nonblank IDs. Omit blank IDs. Count 30 Unicode code points for Stock, not the Stock Options byte limit. Actual gateway Unicode acceptance was not tested.
+- Checked exact decimal strings and underflow, malformed and duplicate responses, real empty lists, signed requests, lead trading headers, raw and streamed handling, and rejection without replay. Reproduced false confirmation with a conflicting top-level ID, success flag or error message next to a valid data ID. Accept only the published placement envelope. Missing or ambiguous acknowledgements require reconciliation. No change to public identifier types.
+
+### Closing review — turns 25–28
+
+- Rechecked the previous acknowledgement fixes and integer conversions. Reproduced a difference between saved in-memory JSON Int32 tokens and parsed Int64 tokens. Accept both for integer fields without coercing fractions or booleans. Added regressions for Earn, Launch and Stock Options.
+- Release build: zero warnings/errors. All 2,915 offline tests passed (61 added this turn; 381 in the focused run). Examples compiled only. No PublicIntegration, LiveCapture, live account calls, publication or push.
+- Rechecked the 15 Launch and 15 Stock Options routes against the [official SDK OpenAPI snapshot](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/openapi.yaml) (4.106.195). The dedicated website pages remain unverified. No subsequent change for these families was listed through 201. Prior limits on OTC timestamp units and announcement business success codes still apply.
+- Next: recheck the index after 201 and revisit the website gaps when accessible. Review compatibility notes and choose package version separately before publishing.
+
+## Development turn 27, 24 December 2026
 
 [Gate v4.106.182](https://www.gate.com/docs/developers/apiv4/en/#changelog) (13 November) is addressed. The normal Stock trade-mode change was already covered in turn 21. The rechecked index now lists **201** directly after 199. Of 42 published entries since 144, 41 have no remaining indexed implementation work identified; 201 is pending. Keep the package at 4.106.144. This is not full release verification.
 
@@ -14,10 +29,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 
 - Checked the [Earn placement and preview contracts](https://www.gate.com/docs/developers/apiv4/en/earn/#place-a-stock-dual-investment-order), [Launch acknowledgements](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/LaunchApi.md#createlaunchpoolorder) and Stock Options writes. Reproduced false successes from a case-aliased failed Earn placement, a Launch flow ID plus false success, and contradictory IDs or flags on option acknowledgements. Tightened the readers and covered duplicate fields, extra JSON documents, ambiguous preview tokens, decimal precision and HTTP rejection without retry. Reused the exact string/integer reader and saved-instruction validation. No existing public signatures changed.
 - Release solution build passed with zero warnings/errors, 2,854 offline tests passed (85 Stock Options). Checked the signed DELETE body, actual HMAC input, public credential isolation, filtered cancellation scope, UTF-8 ID boundary, unverified identity retention, and partial fills after cancellation. Examples compiled only. No PublicIntegration, LiveCapture, live account calls, publication or push.
-
-### Remaining work
-
-Next: [v4.106.201 Stock](https://www.gate.com/docs/developers/apiv4/en/stock/). Check all five affected endpoints: overnight `night_market` on symbols, details, orders and positions, plus the 30-character placement ID constraint. Do not conflate this with the UTF-8 byte limit on Stock Options. No separate 200 entry was listed. Recheck the changelog and review the final differences, evidence gaps and release readiness at closure or after turn 28, whichever comes first.
 
 ## Development turn 26, 24 December 2026
 
@@ -135,7 +146,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 27. Retrospectives after turns 4, 8, 12, 16, 20 and 24 are complete. Turn 27 reviewed turns 25–27. Recheck at closure or after turn 28, whichever comes first.
+- Current catch-up development turn: 28. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release verification is separate.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
