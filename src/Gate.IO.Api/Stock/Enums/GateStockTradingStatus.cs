@@ -14,10 +14,10 @@ public enum GateStockTradingStatus
     /// <summary>Post-market session</summary>
     [Map("post_market")]
     PostMarket,
-    /// <summary>Market closed</summary>
+    /// <summary>Historical responses only. Removed from the current REST contract.</summary>
     [Map("closed")]
     Closed,
-    /// <summary>Gate liquidity-provider session</summary>
+    /// <summary>Historical responses only. Removed from the current REST contract.</summary>
     [Map("gt_lp")]
     GateLiquidityProvider,
 }

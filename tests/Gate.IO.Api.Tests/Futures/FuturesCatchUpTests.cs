@@ -274,7 +274,7 @@ public class FuturesCatchUpTests
         using var client = Client(handler);
         if (operation == "create")
         {
-            var result = await client.Futures.USD1.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1 });
+            var result = await client.Futures.USD1.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1, PriceType = GateFuturesTrailPriceType.Latest });
             Assert.False(result.Success);
             Assert.NotNull(result.Error);
             Assert.Equal(HttpStatusCode.OK, result.Response!.StatusCode);
@@ -291,12 +291,11 @@ public class FuturesCatchUpTests
         Assert.Single(handler.Requests);
     }
 
-    [Theory]
-    [InlineData(false)] [InlineData(true)]
-    public async Task Trail_stop_and_update_accept_both_documented_shapes_without_losing_order_fields(bool boxed)
+    [Fact]
+    public async Task Trail_stop_and_update_read_data_order_without_losing_order_fields()
     {
         const string order = "{\"id\":\"9007199254740993\",\"amount\":\"-1.25\",\"position_mode\":\"dual_plus\",\"error_label\":\"BALANCE_NOT_ENOUGH\",\"status_code\":\"failed\"}";
-        var handler = Handler(boxed ? "{\"order\":" + order + "}" : order);
+        var handler = Handler("{\"code\":0,\"data\":{\"order\":" + order + "}}");
         using var client = Client(handler);
         var stop = await client.Futures.USD1.CancelTrailOrderAsync("apiv4");
         var update = await client.Futures.USD1.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117, IsGreaterThanOrEqual = false, PriceType = GateFuturesTrailPriceType.Unknown, PriceOffset = "" });
@@ -409,7 +408,7 @@ public class FuturesCatchUpTests
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.SetPositionModeAsync((GateFuturesAccountPositionMode)99));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.SetPositionLeverageAsync("BTC_USD1", 10, (GateFuturesPositionMarginMode)99));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.CancelOrdersAsync(new GateFuturesOrderCancelAllRequest { Contract = " " }));
-        await Assert.ThrowsAnyAsync<ArgumentException>(() => api.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1, PositionRelated = true, ReduceOnly = false }));
+        await Assert.ThrowsAnyAsync<ArgumentException>(() => api.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1, PriceType = GateFuturesTrailPriceType.Latest, PositionRelated = true, ReduceOnly = false }));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1, PriceType = GateFuturesTrailPriceType.Unknown }));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest { Side = 0 }));
         await Assert.ThrowsAnyAsync<ArgumentException>(() => api.GetChaseOrdersAsync(new GateFuturesChaseOrderQueryRequest { IsFinished = true }));
@@ -499,6 +498,7 @@ public class FuturesCatchUpTests
 
     private static JObject LongModelJson(Type model)
     {
+        if (model == typeof(GateFuturesOrderBook)) return JObject.Parse("{\"asks\":[],\"bids\":[]}");
         if (model == typeof(GateFuturesPriceTriggeredOrder)) return JObject.Parse("{\"initial\":{\"contract\":\"BTC_USDT\",\"price\":\"1\"},\"trigger\":{\"price\":\"1\",\"rule\":1}}");
         if (model == typeof(GateFuturesInitial)) return JObject.Parse("{\"contract\":\"BTC_USDT\",\"price\":\"1\"}");
         if (model == typeof(GateFuturesPriceTriggeredOrderUpdateRequest)) return JObject.Parse("{\"order_id\":117}");
@@ -523,7 +523,7 @@ public class FuturesCatchUpTests
             () => Base(api.SetPositionModeAsync(GateFuturesAccountPositionMode.DualPlus), status),
             () => Base(api.CancelOrdersAsync(new GateFuturesOrderCancelAllRequest()), status),
             () => Base(api.CancelAllAsync(5), status),
-            () => Base(api.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1 }), status),
+            () => Base(api.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USD1", Amount = 1, PriceType = GateFuturesTrailPriceType.Latest }), status),
             () => Base(api.CancelTrailOrderAsync(117), status),
             () => Base(api.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117 }), status),
             () => Base(api.PlaceChaseOrderAsync(new GateFuturesChaseOrderRequest { Contract = "BTC_USD1", Amount = "1", PriceLimit = "0" }), status),
@@ -563,7 +563,7 @@ public class FuturesCatchUpTests
     [Fact]
     public async Task Trail_filters_keep_boolean_and_integer_wire_types_and_chase_body_settlement_is_overridden_by_path()
     {
-        var handler = Handler("{\"orders\":[]}");
+        var handler = Handler("{\"code\":0,\"data\":{\"orders\":[]}}");
         using var client = Client(handler);
         Assert.True((await client.Futures.USD1.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest { Contract = "BTC_USD1", IsFinished = false, HideCancel = false, SortByTrigger = true, RelatedPosition = 2, ReduceOnly = 1, Side = 2, SortBy = 1, PageNumber = 1, PageSize = 100 })).Success);
         var query = Query(Assert.Single(handler.Requests));

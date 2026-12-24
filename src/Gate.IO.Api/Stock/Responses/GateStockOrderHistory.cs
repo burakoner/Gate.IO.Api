@@ -26,7 +26,7 @@ public record GateStockOrderHistory
     /// <summary>Gets or sets the price type.</summary>
     [JsonProperty("price_type"), JsonConverter(typeof(MapConverter))]
     public GateStockOrderPriceType PriceType { get; set; }
-    /// <summary>Gets or sets the undocumented numeric order status.</summary>
+    /// <summary>0 unknown, 1 new, 2 partial, 3 filled, 4 cancelled, 5 rejected, 6 cancel rejected, 7 updated, 8 update rejected.</summary>
     [JsonProperty("status")]
     public int Status { get; set; }
     /// <summary>Gets or sets the status description.</summary>
@@ -35,7 +35,7 @@ public record GateStockOrderHistory
     /// <summary>Gets or sets detailed status information.</summary>
     [JsonProperty("status_detail")]
     public GateStockOrderStatusDetail StatusDetail { get; set; }
-    /// <summary>Gets or sets the undocumented numeric finish reason.</summary>
+    /// <summary>0 unknown, 1 no quote, 2 no match, 3 trigger exceeded, 4 value limit, 5 rejection, 6 cancellation, 7 user, 8 expiry, 9 session, 13 corporate action.</summary>
     [JsonProperty("finish_as")]
     public int FinishAs { get; set; }
     /// <summary>Gets or sets the side.</summary>

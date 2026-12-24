@@ -12,6 +12,7 @@ internal static class GateFuturesOrderValidation
         Defined(request.SelfTradeAction, nameof(request.SelfTradeAction));
         Defined(request.PositionMarginMode, nameof(request.PositionMarginMode));
         Defined(request.ActionMode, nameof(request.ActionMode));
+        ValidateRpi(request.RpiTakerAccess, request.TimeInForce);
         if (request.AutoSize.HasValue && request.AutoSize != GateFuturesOrderAutoSize.CloseLong
             && request.AutoSize != GateFuturesOrderAutoSize.CloseShort)
             throw new ArgumentException("Use close_long or close_short, or omit auto_size with null", nameof(request.AutoSize));
@@ -50,6 +51,7 @@ internal static class GateFuturesOrderValidation
         if (request == null) throw new ArgumentNullException(nameof(request));
         GateFuturesPriceOrderValidation.Contract(request.Contract, required: true);
         Defined<GateFuturesBboDirection>(request.Direction, nameof(request.Direction));
+        ValidateRpi(request.RpiTakerAccess, request.TimeInForce);
         Defined(request.TimeInForce, nameof(request.TimeInForce));
         Defined(request.SelfTradeAction, nameof(request.SelfTradeAction));
         ClientTag(request.ClientOrderId, allowEmpty: true);
@@ -60,6 +62,12 @@ internal static class GateFuturesOrderValidation
         // BBO documents size=0 for auto_size, but not standard orders' reduce_only=true requirement.
         if (request.AutoSize.HasValue && request.Size != 0)
             throw new ArgumentException("Hedge-mode full close requires size=0", nameof(request.AutoSize));
+    }
+
+    private static void ValidateRpi(bool? enabled, GateFuturesTimeInForce? tif)
+    {
+        if (enabled == true && tif is not (GateFuturesTimeInForce.ImmediateOrCancel or GateFuturesTimeInForce.FillOrKill))
+            throw new ArgumentException("RPI taker access requires explicit IOC or FOK", nameof(tif));
     }
 
     internal static void Defined<T>(T? value, string name) where T : struct, Enum

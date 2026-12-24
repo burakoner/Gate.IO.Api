@@ -45,7 +45,11 @@ public class GateStockRestApiClient
         if (!result.Success)
             return result.As<T>(default);
 
+        if (!string.IsNullOrEmpty(result.Data?.Label))
+            return result.AsError<T>(new ServerError(result.Data.Message ?? result.Data.Label, result.Data.Label));
         var data = result.Data?.Data;
+        if (data == null && endpoint is "users/margin-feature" or "orders/deals" or "users/balance-records")
+            return result.AsError<T>(new DeserializeError("Missing stock result data", null));
         if (data == null && typeof(T) == typeof(object))
             data = (T)(object)new object();
 
@@ -99,6 +103,43 @@ public class GateStockRestApiClient
         parameters.AddOptionalEnum("pnl_calc_price", request.PnlPriceType);
 
         return SendDataRequestAsync<GateStockAssets>("users/assets", HttpMethod.Get, ct, true, parameters);
+    }
+
+    /// <summary>Explicitly enable or disable margin financing. No borrowing or order is placed by this method.</summary>
+    public Task<RestCallResult<JObject>> SetMarginFeatureAsync(bool enabled, CancellationToken ct = default)
+        => SendDataRequestAsync<JObject>("users/margin-feature", HttpMethod.Put, ct, true,
+            bodyParameters: new ParameterCollection { { "margin_feature", enabled } });
+
+    /// <summary>Read executions for one order. The server caps page size at 100.</summary>
+    public Task<RestCallResult<GateStockPage<GateStockOrderDeal>>> GetOrderDealsAsync(long orderId, int? page = null, int? pageSize = null, CancellationToken ct = default)
+    {
+        if (orderId <= 0) throw new ArgumentOutOfRangeException(nameof(orderId));
+        if (page <= 0 || pageSize <= 0) throw new ArgumentException("Invalid page or page size");
+        var parameters = new ParameterCollection { { "order_id", orderId } };
+        parameters.AddOptional("page", page);
+        parameters.AddOptional("page_size", pageSize);
+        return SendDataRequestAsync<GateStockPage<GateStockOrderDeal>>("orders/deals", HttpMethod.Get, ct, true, parameters);
+    }
+
+    /// <summary>Read the authenticated user's stock account records. Detail is omitted by default.</summary>
+    public Task<RestCallResult<GateStockPage<GateStockBalanceRecord>>> GetBalanceRecordsAsync(GateStockBalanceRecordQueryRequest request = null, CancellationToken ct = default)
+    {
+        request ??= new GateStockBalanceRecordQueryRequest();
+        if (request.Page <= 0 || request.PageSize <= 0) throw new ArgumentException("Invalid page or page size");
+        if (request.BeginTime >= request.EndTime) throw new ArgumentException("End time must be after begin time");
+        if (request.SortDirection is not (null or "asc" or "desc")) throw new ArgumentOutOfRangeException(nameof(request.SortDirection));
+        var parameters = new ParameterCollection();
+        parameters.AddOptional("type", request.Type);
+        parameters.AddOptional("business", request.Business);
+        parameters.AddOptional("symbol", request.Symbol);
+        parameters.AddOptional("begin_time", request.BeginTime);
+        parameters.AddOptional("end_time", request.EndTime);
+        parameters.AddOptional("start_id", request.StartId);
+        parameters.AddOptional("sort_direction", request.SortDirection);
+        parameters.AddOptional("include_detail", request.IncludeDetail?.ToString().ToLowerInvariant());
+        parameters.AddOptional("page", request.Page);
+        parameters.AddOptional("page_size", request.PageSize);
+        return SendDataRequestAsync<GateStockPage<GateStockBalanceRecord>>("users/balance-records", HttpMethod.Get, ct, true, parameters);
     }
 
     /// <summary>

@@ -166,11 +166,13 @@ public class P2pRequestConstructionTests
             Message = "Payment sent",
             Type = GateP2pChatMessageType.Text,
         });
+#pragma warning disable CS0618 // Legacy direct upload remains callable.
         var upload = await client.P2p.UploadChatFileAsync(new GateP2pUploadChatFileRequest
         {
             ContentType = "image/png",
             Base64Content = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB...",
         });
+#pragma warning restore CS0618
 
         Assert.True(user.Success, user.Error?.ToString());
         Assert.True(counterparty.Success, counterparty.Error?.ToString());

@@ -11,6 +11,6 @@ public record GateTradFiOrderId
     /// nonnumeric or out-of-range values fail deserialization. An omitted ID defaults to zero,
     /// which is not an identified task. HTTP success alone does not confirm order creation or execution.
     /// </summary>
-    [JsonProperty("id")]
+    [JsonProperty("id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long Id { get; set; }
 }

@@ -17,4 +17,7 @@ public enum GateStockTradeMode
     /// <summary>Buy and sell</summary>
     [Map("4")]
     BuyAndSell = 4,
+    /// <summary>Trading suspended.</summary>
+    [Map("5")]
+    Suspended = 5,
 }

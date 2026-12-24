@@ -8,7 +8,7 @@ public record GateOptionsBalance
     /// <summary>
     /// User ID
     /// </summary>
-    [JsonProperty("user")]
+    [JsonProperty("user"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long UserId { get; set; }
     
     /// <summary>
@@ -115,8 +115,8 @@ public record GateOptionsBalance
     public int OrdersLimit { get; set; }
 
     /// <summary>
-    /// 名义价值上限，包含仓位以及未完成订单的名义价值
+    /// Notional limit including positions and outstanding orders, in decimal units.
     /// </summary>
-    [JsonProperty("position_notional_limit")]
-    public long PositionNotionalLimit { get; set; }
+    [JsonProperty("position_notional_limit"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal PositionNotionalLimit { get; set; }
 }

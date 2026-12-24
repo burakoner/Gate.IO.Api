@@ -87,6 +87,14 @@ public record GateSpotOrderRequest
     [JsonProperty("auto_repay", NullValueHandling = NullValueHandling.Ignore)]
     public bool? AutoRepay { get; set; }
 
+    /// <summary>Explicitly request Simple Earn redemption for this order. Omitted by default.</summary>
+    [JsonProperty("use_earn", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool? UseEarn { get; set; }
+
+    /// <summary>Accept the RPI eligibility delay. Single IOC/FOK orders only.</summary>
+    [JsonProperty("rpi_taker_access", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool? RpiTakerAccess { get; set; }
+
     /// <summary>
     /// Self-Trading Prevention Action. Users can use this field to set self-trade prevetion strategies
     /// </summary>

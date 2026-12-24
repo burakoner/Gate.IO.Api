@@ -58,7 +58,7 @@ public record GateOtcFiatOrder
     /// <summary>
     /// Fiat amount
     /// </summary>
-    [JsonProperty("fiat_amount")]
+    [JsonProperty("fiat_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal FiatAmount { get; set; }
 
     /// <summary>
@@ -76,13 +76,13 @@ public record GateOtcFiatOrder
     /// <summary>
     /// Cryptocurrency amount
     /// </summary>
-    [JsonProperty("crypto_amount")]
+    [JsonProperty("crypto_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal CryptoAmount { get; set; }
 
     /// <summary>
     /// Exchange rate
     /// </summary>
-    [JsonProperty("rate")]
+    [JsonProperty("rate"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal Rate { get; set; }
 
     /// <summary>

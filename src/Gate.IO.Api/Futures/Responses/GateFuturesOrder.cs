@@ -98,6 +98,10 @@ public record GateFuturesOrder
     /// </summary>
     [JsonProperty("is_close")]
     public bool IsClose { get; set; }
+
+    /// <summary>Requested reduce-only flag, when echoed separately from is_reduce_only.</summary>
+    [JsonProperty("reduce_only")]
+    public bool? ReduceOnly { get; set; }
     
     /// <summary>
     /// Is the order reduce-only

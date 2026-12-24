@@ -6,11 +6,11 @@ namespace Gate.IO.Api.TradFi;
 public record GateTradFiClosePositionRequest
 {
     /// <summary>
-    /// Gets or sets the Close Type.
+    /// 1 = partial close, 2 = full close.
     /// </summary>
     public int CloseType { get; set; }
     /// <summary>
-    /// Gets or sets the Close Volume.
+    /// Required for partial close. Gate ignores this volume for full close.
     /// </summary>
     public decimal? CloseVolume { get; set; }
 }

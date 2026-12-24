@@ -8,30 +8,30 @@ public record GateOtcFiatOrderPage
     /// <summary>
     /// Page number
     /// </summary>
-    [JsonProperty("pn")]
+    [JsonProperty("pn", Required = Required.Always)]
     public int PageNumber { get; set; }
 
     /// <summary>
     /// Number of items per page
     /// </summary>
-    [JsonProperty("ps")]
+    [JsonProperty("ps", Required = Required.Always)]
     public int PageSize { get; set; }
 
     /// <summary>
     /// Total pages
     /// </summary>
-    [JsonProperty("total_pn")]
+    [JsonProperty("total_pn", Required = Required.Always)]
     public int TotalPages { get; set; }
 
     /// <summary>
     /// Total item count
     /// </summary>
-    [JsonProperty("count")]
+    [JsonProperty("count", Required = Required.Always)]
     public int Count { get; set; }
 
     /// <summary>
     /// Orders
     /// </summary>
-    [JsonProperty("list")]
+    [JsonProperty("lists", Required = Required.Always)]
     public List<GateOtcFiatOrder> List { get; set; } = [];
 }

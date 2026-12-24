@@ -86,37 +86,37 @@ public record GateFuturesTrailOrder
     /// <summary>
     /// Gets or sets the Created At.
     /// </summary>
-    [JsonProperty("created_at")]
+    [JsonProperty("created_at"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? CreatedAt { get; set; }
 
     /// <summary>
     /// Gets or sets the Activated At.
     /// </summary>
-    [JsonProperty("activated_at")]
+    [JsonProperty("activated_at"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? ActivatedAt { get; set; }
 
     /// <summary>
     /// Gets or sets the Finished At.
     /// </summary>
-    [JsonProperty("finished_at")]
+    [JsonProperty("finished_at"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? FinishedAt { get; set; }
 
     /// <summary>
     /// Gets or sets the Create Time.
     /// </summary>
-    [JsonProperty("create_time")]
+    [JsonProperty("create_time"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? CreateTime { get; set; }
 
     /// <summary>
     /// Gets or sets the Active Time.
     /// </summary>
-    [JsonProperty("active_time")]
+    [JsonProperty("active_time"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? ActiveTime { get; set; }
 
     /// <summary>
     /// Gets or sets the Finish Time.
     /// </summary>
-    [JsonProperty("finish_time")]
+    [JsonProperty("finish_time"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? FinishTime { get; set; }
 
     /// <summary>
@@ -176,7 +176,7 @@ public record GateFuturesTrailOrder
     /// <summary>
     /// Gets or sets the Updated At.
     /// </summary>
-    [JsonProperty("updated_at")]
+    [JsonProperty("updated_at"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? UpdatedAt { get; set; }
 
     /// <summary>

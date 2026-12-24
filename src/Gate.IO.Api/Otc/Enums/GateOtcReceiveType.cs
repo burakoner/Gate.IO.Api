@@ -21,4 +21,8 @@ public enum GateOtcReceiveType : byte
     /// <summary>Individual user: remit in the user's own name.</summary>
     [Map("PERSON")]
     Person = 4,
+
+    /// <summary>Corporate or individual user: remit via a virtual account.</summary>
+    [Map("VA")]
+    VirtualAccount = 5,
 }

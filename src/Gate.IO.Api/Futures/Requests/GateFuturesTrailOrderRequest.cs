@@ -8,13 +8,13 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Contract.
     /// </summary>
-    [JsonProperty("contract")]
+    [JsonProperty("contract", Required = Required.Always)]
     public string Contract { get; set; }
 
     /// <summary>
     /// Gets or sets the Amount.
     /// </summary>
-    [JsonProperty("amount")]
+    [JsonProperty("amount", Required = Required.Always)]
     public decimal Amount { get; set; }
 
     /// <summary>
@@ -30,9 +30,9 @@ public record GateFuturesTrailOrderRequest
     public bool? IsGreaterThanOrEqual { get; set; }
 
     /// <summary>
-    /// Gets or sets the Price Type.
+    /// Required activation price source. Specify Latest, Index or Mark explicitly.
     /// </summary>
-    [JsonProperty("price_type", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("price_type", Required = Required.Always), JsonConverter(typeof(GateFuturesNumericTriggerEnumConverter))]
     public GateFuturesTrailPriceType? PriceType { get; set; }
 
     /// <summary>

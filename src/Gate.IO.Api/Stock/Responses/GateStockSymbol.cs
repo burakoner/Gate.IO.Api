@@ -8,6 +8,30 @@ public record GateStockSymbol
     /// <summary>Gets or sets the symbol.</summary>
     [JsonProperty("symbol")]
     public string Symbol { get; set; }
+    /// <summary>International Securities Identification Number.</summary>
+    [JsonProperty("isin")]
+    public string Isin { get; set; }
+    /// <summary>0 neither, 1 financing, 2 securities borrowing, 3 both.</summary>
+    [JsonProperty("margin_mode")]
+    public int? MarginMode { get; set; }
+    /// <summary>Initial margin ratio for long positions.</summary>
+    [JsonProperty("long_im")]
+    public decimal? LongInitialMargin { get; set; }
+    /// <summary>Maintenance margin ratio for long positions.</summary>
+    [JsonProperty("long_mm")]
+    public decimal? LongMaintenanceMargin { get; set; }
+    /// <summary>Initial margin ratio for short positions.</summary>
+    [JsonProperty("short_im")]
+    public decimal? ShortInitialMargin { get; set; }
+    /// <summary>Maintenance margin ratio for short positions.</summary>
+    [JsonProperty("short_mm")]
+    public decimal? ShortMaintenanceMargin { get; set; }
+    /// <summary>Annual financing rate. Empty means unavailable.</summary>
+    [JsonProperty("long_borrowing_rate")]
+    public decimal? LongBorrowingRate { get; set; }
+    /// <summary>Annual securities borrowing rate. Empty means unavailable.</summary>
+    [JsonProperty("short_borrowing_rate")]
+    public decimal? ShortBorrowingRate { get; set; }
     /// <summary>Gets or sets the exchange.</summary>
     [JsonProperty("exchange"), JsonConverter(typeof(MapConverter))]
     public GateStockExchange Exchange { get; set; }

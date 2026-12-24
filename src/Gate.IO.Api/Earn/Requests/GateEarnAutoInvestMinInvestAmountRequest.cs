@@ -5,6 +5,9 @@ namespace Gate.IO.Api.Earn;
 /// </summary>
 public record GateEarnAutoInvestMinInvestAmountRequest
 {
+    /// <summary>Required asset class. Zero is invalid.</summary>
+    public GateEarnAutoInvestAssetType AssetType { get; set; }
+
     /// <summary>
     /// Currency
     /// </summary>
@@ -14,4 +17,13 @@ public record GateEarnAutoInvestMinInvestAmountRequest
     /// Investment portfolio
     /// </summary>
     public IEnumerable<GateEarnAutoInvestPortfolioItem> Items { get; set; }
+}
+
+/// <summary>Asset class for an auto-invest minimum amount query.</summary>
+public enum GateEarnAutoInvestAssetType
+{
+    /// <summary>Cryptocurrency.</summary>
+    Cryptocurrency = 1,
+    /// <summary>TradFi stocks.</summary>
+    Stock = 2,
 }

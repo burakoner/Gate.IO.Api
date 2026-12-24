@@ -91,6 +91,30 @@ public record GateSpotCurrency
     /// </summary>
     [JsonProperty("category")]
     public List<string> Category { get; set; }
+
+    /// <summary>Optional metadata for a tokenized security.</summary>
+    [JsonProperty("tokenized_security_info")]
+    public GateSpotTokenizedSecurityInfo TokenizedSecurityInfo { get; set; }
+}
+
+/// <summary>Stock and token identifiers are distinct.</summary>
+public record GateSpotTokenizedSecurityInfo
+{
+    /// <summary>Underlying stock symbol.</summary>
+    [JsonProperty("underlying")]
+    public string Underlying { get; set; }
+
+    /// <summary>Latest split multiplier, when a split occurred.</summary>
+    [JsonProperty("current_multiplier"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal? CurrentMultiplier { get; set; }
+
+    /// <summary>Underlying security ISIN.</summary>
+    [JsonProperty("isin")]
+    public string Isin { get; set; }
+
+    /// <summary>Stock token ISIN.</summary>
+    [JsonProperty("token_isin")]
+    public string TokenIsin { get; set; }
 }
 
 /// <summary>

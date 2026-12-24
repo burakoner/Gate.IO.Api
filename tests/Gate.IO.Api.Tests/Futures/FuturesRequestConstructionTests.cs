@@ -494,7 +494,7 @@ public class FuturesRequestConstructionTests
         Assert.Equal("1283293", result.Data.OrderIdString);
         var request = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Put, request.Method);
-        Assert.Equal("/api/v4/futures/usdt/price_orders/amend", request.RequestUri.AbsolutePath);
+        Assert.Equal("/api/v4/futures/usdt/price_orders/amend/1283293", request.RequestUri.AbsolutePath);
 
         var body = JObject.Parse(request.Content);
         Assert.Equal(1283293, body["order_id"]!.Value<long>());

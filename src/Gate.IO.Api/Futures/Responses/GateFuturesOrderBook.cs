@@ -28,13 +28,13 @@ public record GateFuturesOrderBook
     /// <summary>
     /// Asks order depth
     /// </summary>
-    [JsonProperty("asks")]
+    [JsonProperty("asks", Required = Required.Always)]
     public List<GateFuturesOrderBookEntry> Asks { get; set; } =[];
 
     /// <summary>
     /// Bids order depth
     /// </summary>
-    [JsonProperty("bids")]
+    [JsonProperty("bids", Required = Required.Always)]
     public List<GateFuturesOrderBookEntry> Bids { get; set; } = [];
 }
 

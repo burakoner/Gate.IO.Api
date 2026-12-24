@@ -54,7 +54,7 @@ public class FuturesPriceOrderRequestTests
         Assert.Equal(6, requests.Count);
         var route = $"/api/v4/futures/{wireSettlement}/price_orders";
         Assert.Equal(new[] { HttpMethod.Post, HttpMethod.Put, HttpMethod.Get, HttpMethod.Delete, HttpMethod.Get, HttpMethod.Delete }, requests.Select(r => r.Method));
-        Assert.Equal(new[] { route, route + "/amend", route, route, route + "/" + id, route + "/" + id }, requests.Select(r => r.RequestUri.AbsolutePath));
+        Assert.Equal(new[] { route, route + "/amend/" + id, route, route, route + "/" + id, route + "/" + id }, requests.Select(r => r.RequestUri.AbsolutePath));
         Assert.All(requests, AssertExactSignature);
         Assert.All(requests.Skip(2), r => Assert.Empty(r.Content));
         Assert.All(requests.Take(2).Concat(requests.Skip(4)), r => Assert.Empty(r.RequestUri.Query));

@@ -26,7 +26,7 @@ public class FuturesRetrospectiveTests
         var utc = new DateTime(2026, 10, 2, 10, 0, 0, DateTimeKind.Utc);
         var from = kind == DateTimeKind.Local ? utc.ToLocalTime() : DateTime.SpecifyKind(utc, kind);
         var to = from.AddMinutes(1);
-        var response = route is "trail-list" or "chase-list" ? "{\"orders\":[]}" : "[]";
+        var response = route == "trail-list" ? "{\"code\":0,\"data\":{\"orders\":[]}}" : route == "chase-list" ? "{\"orders\":[]}" : "[]";
         var handler = Handler(response);
         using var client = Client(handler);
         await CallTime(client.Futures.USD1, route, from, to);
@@ -50,7 +50,7 @@ public class FuturesRetrospectiveTests
     {
         var from = new DateTime(2026, 10, 2, 10, 0, 0, DateTimeKind.Utc).ToLocalTime();
         var to = from.ToUniversalTime().AddMinutes(1);
-        var handler = Handler(route is "trail-list" or "chase-list" ? "{\"orders\":[]}" : "[]");
+        var handler = Handler(route == "trail-list" ? "{\"code\":0,\"data\":{\"orders\":[]}}" : route == "chase-list" ? "{\"orders\":[]}" : "[]");
         using var client = Client(handler);
         await CallTime(client.Futures.USD1, route, from, to);
         Assert.Single(handler.Requests);
@@ -78,7 +78,7 @@ public class FuturesRetrospectiveTests
     [Fact]
     public async Task Real_empty_strategy_lists_are_still_successful_and_omitted_times_stay_omitted()
     {
-        var handler = Handler("{\"orders\":[],\"change_log\":[]}");
+        var handler = Handler("{\"code\":0,\"data\":{\"orders\":[],\"change_log\":[]},\"orders\":[]}");
         using var client = Client(handler);
         var api = client.Futures.USD1;
         await Ok(api.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()));

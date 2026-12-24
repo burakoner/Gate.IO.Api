@@ -7,7 +7,7 @@ internal static class GateFuturesStrategyValidation
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         GateFuturesPriceOrderValidation.Contract(request.Contract, required: true);
-        if (request.PriceType.HasValue && (request.PriceType < GateFuturesTrailPriceType.Latest || request.PriceType > GateFuturesTrailPriceType.Mark))
+        if (request.PriceType is not (GateFuturesTrailPriceType.Latest or GateFuturesTrailPriceType.Index or GateFuturesTrailPriceType.Mark))
             throw new ArgumentOutOfRangeException(nameof(request.PriceType));
         if (request.PositionRelated == true && request.ReduceOnly != true)
             throw new ArgumentException("position_related=true requires reduce_only=true", nameof(request.ReduceOnly));

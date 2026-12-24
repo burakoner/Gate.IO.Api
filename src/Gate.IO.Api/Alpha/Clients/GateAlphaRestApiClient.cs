@@ -28,36 +28,8 @@ public class GateAlphaRestApiClient
         parameters.AddOptional("to", to?.ConvertToSeconds());
     }
 
-    private static void AddOptionalString(ParameterCollection parameters, string name, decimal? value)
-    {
-        if (value.HasValue)
-            parameters.AddString(name, value.Value);
-    }
-
-    private static ParameterCollection CreateTradeBody(string currency, GateAlphaOrderSide side, decimal amount, GateAlphaGasMode gasMode, decimal? slippage)
-    {
-        var parameters = new ParameterCollection
-        {
-            { "currency", currency },
-        };
-        parameters.AddEnum("side", side);
-        parameters.AddString("amount", amount);
-        parameters.AddEnum("gas_mode", gasMode);
-        AddOptionalString(parameters, "slippage", slippage);
-
-        return parameters;
-    }
-
-    private static ParameterCollection CreateQuoteBody(GateAlphaQuoteRequest request)
-        => CreateTradeBody(request.Currency, request.Side, request.Amount, request.GasMode, request.Slippage);
-
-    private static ParameterCollection CreateOrderBody(GateAlphaOrderRequest request)
-    {
-        var parameters = CreateTradeBody(request.Currency, request.Side, request.Amount, request.GasMode, request.Slippage);
-        parameters.Add("quote_id", request.QuoteId);
-
-        return parameters;
-    }
+    private const string RemovedQuote = "Gate removed POST /alpha/quote in v4.106.198. No request was sent.";
+    private const string RemovedOrder = "Gate removed POST /alpha/orders in v4.106.198. Use GetOrdersAsync or GetOrderAsync to read existing orders.";
 
     /// <summary>
     /// Query Alpha account position assets.
@@ -100,50 +72,29 @@ public class GateAlphaRestApiClient
         return _.SendRequestInternal<List<GateAlphaAccountBookRecord>>(_.GetUrl(api, v4, alpha, "account_book"), HttpMethod.Get, ct, true, queryParameters: parameters);
     }
 
-    /// <summary>
-    /// Get an Alpha quote for a potential order.
-    /// </summary>
-    /// <param name="currency">Trading symbol</param>
-    /// <param name="side">Buy or sell side</param>
-    /// <param name="amount">Trade quantity</param>
-    /// <param name="gasMode">Trading mode</param>
-    /// <param name="slippage">Slippage tolerance</param>
-    /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <summary>Retained for compatibility. Gate removed this operation in v4.106.198.</summary>
+    /// <exception cref="NotSupportedException">Always thrown before sending a request.</exception>
+    [Obsolete(RemovedQuote)]
     public Task<RestCallResult<GateAlphaQuote>> GetQuoteAsync(string currency, GateAlphaOrderSide side, decimal amount, GateAlphaGasMode gasMode, decimal? slippage = null, CancellationToken ct = default)
-        => GetQuoteAsync(new GateAlphaQuoteRequest { Currency = currency, Side = side, Amount = amount, GasMode = gasMode, Slippage = slippage }, ct);
+        => throw new NotSupportedException(RemovedQuote);
 
-    /// <summary>
-    /// Get an Alpha quote for a potential order.
-    /// </summary>
-    /// <param name="request">Request</param>
-    /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <summary>Retained for compatibility. Gate removed this operation in v4.106.198.</summary>
+    /// <exception cref="NotSupportedException">Always thrown before sending a request.</exception>
+    [Obsolete(RemovedQuote)]
     public Task<RestCallResult<GateAlphaQuote>> GetQuoteAsync(GateAlphaQuoteRequest request, CancellationToken ct = default)
-        => _.SendRequestInternal<GateAlphaQuote>(_.GetUrl(api, v4, alpha, "quote"), HttpMethod.Post, ct, true, bodyParameters: CreateQuoteBody(request));
+        => throw new NotSupportedException(RemovedQuote);
 
-    /// <summary>
-    /// Place an Alpha order.
-    /// </summary>
-    /// <param name="currency">Trading symbol</param>
-    /// <param name="side">Buy or sell side</param>
-    /// <param name="amount">Trade quantity</param>
-    /// <param name="gasMode">Trading mode</param>
-    /// <param name="quoteId">Quote ID returned by the quotation API</param>
-    /// <param name="slippage">Slippage tolerance</param>
-    /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <summary>Retained for compatibility. Gate removed this operation in v4.106.198.</summary>
+    /// <exception cref="NotSupportedException">Always thrown before sending a request.</exception>
+    [Obsolete(RemovedOrder)]
     public Task<RestCallResult<GateAlphaOrderPlacement>> PlaceOrderAsync(string currency, GateAlphaOrderSide side, decimal amount, GateAlphaGasMode gasMode, string quoteId, decimal? slippage = null, CancellationToken ct = default)
-        => PlaceOrderAsync(new GateAlphaOrderRequest { Currency = currency, Side = side, Amount = amount, GasMode = gasMode, QuoteId = quoteId, Slippage = slippage }, ct);
+        => throw new NotSupportedException(RemovedOrder);
 
-    /// <summary>
-    /// Place an Alpha order.
-    /// </summary>
-    /// <param name="request">Request</param>
-    /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <summary>Retained for compatibility. Gate removed this operation in v4.106.198.</summary>
+    /// <exception cref="NotSupportedException">Always thrown before sending a request.</exception>
+    [Obsolete(RemovedOrder)]
     public Task<RestCallResult<GateAlphaOrderPlacement>> PlaceOrderAsync(GateAlphaOrderRequest request, CancellationToken ct = default)
-        => _.SendRequestInternal<GateAlphaOrderPlacement>(_.GetUrl(api, v4, alpha, "orders"), HttpMethod.Post, ct, true, bodyParameters: CreateOrderBody(request));
+        => throw new NotSupportedException(RemovedOrder);
 
     /// <summary>
     /// Query Alpha orders.

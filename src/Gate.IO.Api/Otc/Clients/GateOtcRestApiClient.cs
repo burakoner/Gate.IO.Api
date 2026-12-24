@@ -51,8 +51,45 @@ public class GateOtcRestApiClient
         return result.As<T>(null);
     }
 
+    private static void ValidateMerchantOrderId(string merchantOrderId)
+    {
+        if (merchantOrderId != null && !Regex.IsMatch(merchantOrderId, @"\A[A-Za-z0-9_.-]{1,64}\z"))
+            throw new ArgumentException("Expected 1–64 ASCII letters, digits, periods, underscores or hyphens", nameof(merchantOrderId));
+    }
+
+    private async Task<RestCallResult<T>> SendOtcQueryAsync<T>(string endpoint, ParameterCollection query, CancellationToken ct,
+        bool requireTimestamp = false) where T : class
+    {
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+        serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, endpoint), HttpMethod.Get, ct, true,
+            queryParameters: query, deserializer: serializer).ConfigureAwait(false);
+        if (!result.Success) return AsSensitiveOtcFailure<T>(result, serializer, "Invalid OTC query response");
+        var token = result.Data;
+        if (!string.IsNullOrEmpty(result.Raw))
+        {
+            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
+            token = serializer.Deserialize<JToken>(reader);
+        }
+
+        if (token is not JObject root || root["code"]?.Type != JTokenType.Integer
+            || !int.TryParse(root["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
+            return result.AsError<T>(new DeserializeError("Missing OTC business code", null));
+        var message = root["message"]?.Type == JTokenType.String ? (string)root["message"] : null;
+        if (code != 0) return result.AsError<T>(new ServerError(code, message ?? "OTC query rejected"));
+        try
+        {
+            if (message == null || root["data"] is not JObject data
+                || (requireTimestamp && (root["timestamp"]?.Type != JTokenType.Integer || !long.TryParse(root["timestamp"].ToString(), out var timestamp)))
+                || (data["lists"] is JArray items && items.Any(item => item.Type != JTokenType.Object)))
+                throw new JsonSerializationException();
+            return result.As(data.ToObject<T>(serializer));
+        }
+        catch (JsonException) { return result.AsError<T>(new DeserializeError("Invalid OTC query response", null)); }
+    }
+
     private async Task<RestCallResult<GateOtcActionResult>> SendOtcActionRequestAsync(
-        string endpoint, ParameterCollection body, CancellationToken ct, bool legacyFiatSeconds = false)
+        string endpoint, ParameterCollection body, CancellationToken ct, bool orderCreation = false)
     {
         var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
         serializer.Converters.Add(new GateOtcSensitiveEnvelopeConverter());
@@ -77,9 +114,16 @@ public class GateOtcRestApiClient
             return result.AsError<GateOtcActionResult>(new DeserializeError("OTC action acknowledgement requires a message and integer timestamp", null));
         try
         {
-            // The user explicitly retained DateTime. Preserve each existing interpretation, not a new wire-unit rule.
-            return result.As(legacyFiatSeconds
-                ? new GateOtcActionResult { Code = code, Message = message, Timestamp = DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime }
+            if (!orderCreation) envelope.Remove("data");
+            // Gate specifies Unix seconds on creation. Preserve the legacy DateTime view for other actions.
+            return result.As(orderCreation
+                ? new GateOtcActionResult
+                {
+                    Code = code,
+                    Message = message,
+                    Timestamp = DateTimeOffset.FromUnixTimeSeconds(timestamp).UtcDateTime,
+                    Data = envelope["data"]?.ToObject<GateOtcOrderCreationData>(serializer),
+                }
                 : envelope.ToObject<GateOtcActionResult>(serializer));
         }
         catch (JsonException) { return result.AsError<GateOtcActionResult>(new DeserializeError("Invalid OTC action acknowledgement", null)); }
@@ -281,7 +325,7 @@ public class GateOtcRestApiClient
     /// <summary>
     /// Create fiat order with an explicit quote-validation side and optional remittance name.
     /// https://www.gate.com/docs/developers/apiv4/en/otc/#create-fiat-order
-    /// An acknowledgement has no order ID and does not confirm payment or settlement.
+    /// An acknowledgement may include the order ID. It does not confirm payment or settlement.
     /// </summary>
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
@@ -292,6 +336,7 @@ public class GateOtcRestApiClient
         Require(request.CryptoCurrency, nameof(request.CryptoCurrency));
         Require(request.FiatCurrency, nameof(request.FiatCurrency));
         Require(request.QuoteToken, nameof(request.QuoteToken));
+        ValidateMerchantOrderId(request.MerchantOrderId);
         if (!Enum.IsDefined(typeof(GateOtcOrderType), request.Type))
             throw new ArgumentOutOfRangeException(nameof(request.Type));
         if (!Enum.IsDefined(typeof(GateOtcOrderKind), request.Side) || request.Side == GateOtcOrderKind.Stable)
@@ -314,8 +359,9 @@ public class GateOtcRestApiClient
         parameters.AddString("fiat_amount", request.FiatAmount);
         parameters.AddOptional("promotion_code", request.PromotionCode);
         parameters.AddOptionalEnum("receive_type", request.ReceiveType);
+        parameters.AddOptional("merchant_order_id", request.MerchantOrderId);
 
-        return await SendOtcActionRequestAsync("order/create", parameters, ct, legacyFiatSeconds: true).ConfigureAwait(false);
+        return await SendOtcActionRequestAsync("order/create", parameters, ct, orderCreation: true).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -364,6 +410,7 @@ public class GateOtcRestApiClient
         Require(request.PayCoin, nameof(request.PayCoin));
         Require(request.GetCoin, nameof(request.GetCoin));
         Require(request.QuoteToken, nameof(request.QuoteToken));
+        ValidateMerchantOrderId(request.MerchantOrderId);
         if (!Enum.IsDefined(typeof(GateOtcQuoteSide), request.Side))
             throw new ArgumentOutOfRangeException(nameof(request.Side));
 
@@ -378,7 +425,8 @@ public class GateOtcRestApiClient
         parameters.AddEnum("side", request.Side);
         parameters.AddOptional("promotion_code", request.PromotionCode);
 
-        return _.SendRequestInternal<GateOtcActionResult>(_.GetUrl(api, v4, otc, "stable_coin/order/create"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+        parameters.AddOptional("merchant_order_id", request.MerchantOrderId);
+        return SendOtcActionRequestAsync("stable_coin/order/create", parameters, ct, orderCreation: true);
     }
 
     /// <summary>
@@ -388,8 +436,23 @@ public class GateOtcRestApiClient
     /// <returns></returns>
     public async Task<RestCallResult<List<GateOtcBankAccount>>> GetBankAccountsAsync(CancellationToken ct = default)
     {
-        var result = await SendOtcDataRequestAsync<GateOtcBankList>("bank/list", HttpMethod.Get, ct).ConfigureAwait(false);
-        return result.Success ? result.As(result.Data?.Lists ?? []) : result.As<List<GateOtcBankAccount>>(default);
+        var result = await GetBankListAsync(ct: ct).ConfigureAwait(false);
+        return result.Success ? result.As(result.Data.Lists) : result.As<List<GateOtcBankAccount>>(default);
+    }
+
+    /// <summary>Filter bank cards by full IBAN, bank name substring and server-defined ownership. Returns quota when available.</summary>
+    public Task<RestCallResult<GateOtcBankList>> GetBankListAsync(string iban = null, string bankName = null,
+        bool? isSameNameAccount = null, CancellationToken ct = default)
+    {
+        if (iban != null && (string.IsNullOrWhiteSpace(iban) || Encoding.UTF8.GetByteCount(iban) > 128))
+            throw new ArgumentException("Expected a full IBAN up to 128 bytes", nameof(iban));
+        if (bankName != null && (string.IsNullOrWhiteSpace(bankName) || bankName.Count(c => !char.IsLowSurrogate(c)) > 255))
+            throw new ArgumentException("Expected a bank name up to 255 characters", nameof(bankName));
+        var parameters = new ParameterCollection();
+        parameters.AddOptional("iban", iban);
+        parameters.AddOptional("bank_name", bankName);
+        if (isSameNameAccount.HasValue) parameters.Add("is_same_name_account", isSameNameAccount.Value ? 1 : 0);
+        return SendOtcQueryAsync<GateOtcBankList>("bank/list", parameters, ct, requireTimestamp: true);
     }
 
     /// <summary>
@@ -723,6 +786,7 @@ public class GateOtcRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateOtcFiatOrderPage>> GetFiatOrdersAsync(GateOtcFiatOrderListRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddOptionalEnum("type", request.Type);
         parameters.AddOptional("fiat_currency", request.FiatCurrency);
@@ -733,7 +797,7 @@ public class GateOtcRestApiClient
         parameters.AddOptional("pn", request.PageNumber);
         parameters.AddOptional("ps", request.PageSize);
 
-        return SendOtcDataRequestAsync<GateOtcFiatOrderPage>("order/list", HttpMethod.Get, ct, parameters);
+        return SendOtcQueryAsync<GateOtcFiatOrderPage>("order/list", parameters, ct);
     }
 
     /// <summary>
@@ -773,6 +837,7 @@ public class GateOtcRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateOtcStableCoinOrderPage>> GetStableCoinOrdersAsync(GateOtcStableCoinOrderListRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddOptional("page_size", request.PageSize);
         parameters.AddOptional("page_number", request.PageNumber);
@@ -781,7 +846,7 @@ public class GateOtcRestApiClient
         parameters.AddOptional("end_time", FormatTime(request.EndTime));
         parameters.AddOptional("status", request.Status);
 
-        return SendOtcDataRequestAsync<GateOtcStableCoinOrderPage>("stable_coin/order/list", HttpMethod.Get, ct, parameters);
+        return SendOtcQueryAsync<GateOtcStableCoinOrderPage>("stable_coin/order/list", parameters, ct);
     }
 
     /// <summary>
@@ -810,13 +875,39 @@ public class GateOtcRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateOtcFiatOrderDetail>> GetFiatOrderAsync(GateOtcOrderIdRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
         Require(request.OrderId, nameof(request.OrderId));
+        return GetFiatOrderDetailAsync(request.OrderId, ct: ct);
+    }
 
-        var parameters = new ParameterCollection
-        {
-            { "order_id", request.OrderId },
-        };
+    /// <summary>Look up a fiat order by exactly one reference. Type 1 is online and 2 is offline.</summary>
+    public Task<RestCallResult<GateOtcFiatOrderDetail>> GetFiatOrderDetailAsync(string orderId = null,
+        string merchantOrderId = null, int? orderType = null, CancellationToken ct = default)
+    {
+        if ((orderId == null) == (merchantOrderId == null))
+            throw new ArgumentException("Supply either orderId or merchantOrderId");
+        if (orderId != null) Require(orderId, nameof(orderId));
+        ValidateMerchantOrderId(merchantOrderId);
+        if (orderType is not (null or 1 or 2) || (merchantOrderId != null && orderType == 2))
+            throw new ArgumentOutOfRangeException(nameof(orderType));
+        var parameters = new ParameterCollection();
+        parameters.AddOptional("order_id", orderId);
+        parameters.AddOptional("merchant_order_id", merchantOrderId);
+        parameters.AddOptional("order_type", orderType);
+        return SendOtcQueryAsync<GateOtcFiatOrderDetail>("order/detail", parameters, ct);
+    }
 
-        return SendOtcDataRequestAsync<GateOtcFiatOrderDetail>("order/detail", HttpMethod.Get, ct, parameters);
+    /// <summary>Look up one online stablecoin order by platform ID or merchant reference.</summary>
+    public Task<RestCallResult<GateOtcStableCoinOrderDetail>> GetStableCoinOrderAsync(long? orderId = null,
+        string merchantOrderId = null, CancellationToken ct = default)
+    {
+        if ((orderId == null) == (merchantOrderId == null))
+            throw new ArgumentException("Supply either orderId or merchantOrderId");
+        if (orderId <= 0) throw new ArgumentOutOfRangeException(nameof(orderId));
+        ValidateMerchantOrderId(merchantOrderId);
+        var parameters = new ParameterCollection();
+        parameters.AddOptional("order_id", orderId);
+        parameters.AddOptional("merchant_order_id", merchantOrderId);
+        return SendOtcQueryAsync<GateOtcStableCoinOrderDetail>("stable_coin/order/detail", parameters, ct, requireTimestamp: true);
     }
 }

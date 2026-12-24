@@ -35,7 +35,7 @@ public record GateStockOrder
     /// <summary>Gets or sets the side.</summary>
     [JsonProperty("side"), JsonConverter(typeof(MapConverter))]
     public GateStockOrderSide Side { get; set; }
-    /// <summary>Gets or sets the undocumented numeric order status.</summary>
+    /// <summary>0 unknown, 1 new, 2 partial, 3 filled, 4 cancelled, 5 rejected, 6 cancel rejected, 7 updated, 8 update rejected.</summary>
     [JsonProperty("status")]
     public int Status { get; set; }
     /// <summary>Gets or sets the requested volume.</summary>

@@ -35,6 +35,10 @@ public record GateFuturesBboOrderRequest
     [JsonProperty("tif", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateFuturesPriceOrderMapConverter))]
     public GateFuturesTimeInForce? TimeInForce { get; set; }
 
+    /// <summary>Opt into delayed RPI taker eligibility on individual orders (IOC or FOK only).</summary>
+    [JsonProperty("rpi_taker_access", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool? RpiTakerAccess { get; set; }
+
     /// <summary>Optional custom ID, t- followed by at most 28 permitted ASCII characters.</summary>
     [JsonProperty("text", NullValueHandling = NullValueHandling.Ignore)]
     public string ClientOrderId { get; set; }

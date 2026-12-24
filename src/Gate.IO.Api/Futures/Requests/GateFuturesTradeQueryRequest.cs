@@ -5,6 +5,9 @@ namespace Gate.IO.Api.Futures;
 /// </summary>
 public record GateFuturesTradeQueryRequest
 {
+    /// <summary>Send the timeUnit: microsecond header. Availability varies by account and query.</summary>
+    public bool RequestMicroseconds { get; set; }
+
     /// <summary>
     /// Gets or sets the Contract.
     /// </summary>

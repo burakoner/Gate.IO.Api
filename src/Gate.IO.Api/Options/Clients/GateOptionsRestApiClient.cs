@@ -914,6 +914,14 @@ public class GateOptionsRestApiClient
         int offset = 0,
         CancellationToken ct = default)
     {
+        return QueryUserTradesAsync(underlying, contract, from, to, limit, offset, ct);
+    }
+
+    private Task<RestCallResult<List<GateOptionsUserTrade>>> QueryUserTradesAsync(string underlying, string contract,
+        long? from, long? to, int? limit, int? offset, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(underlying)) throw new ArgumentException("Underlying is required", nameof(underlying));
+        if (limit <= 0 || offset < 0 || from > to) throw new ArgumentException("Invalid paging or time range");
         var parameters = new ParameterCollection
         {
             { "underlying", underlying },
@@ -933,15 +941,9 @@ public class GateOptionsRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateOptionsUserTrade>>> GetUserTradesAsync(GateOptionsUserTradeQueryRequest request, CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection
-        {
-            { "underlying", request.Underlying },
-        };
-        parameters.AddOptionalParameter("contract", request.Contract);
-        AddPaging(parameters, request.Limit, request.Offset);
-        AddTimeRange(parameters, request.From, request.To);
-
-        return _.SendRequestInternal<List<GateOptionsUserTrade>>(_.GetUrl(api, v4, options, "my_trades"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        return QueryUserTradesAsync(request.Underlying, request.Contract, GateFuturesRequestTime.Seconds(request.From),
+            GateFuturesRequestTime.Seconds(request.To), request.Limit, request.Offset, ct);
     }
 
     /// <summary>

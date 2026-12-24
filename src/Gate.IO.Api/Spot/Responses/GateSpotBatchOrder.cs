@@ -8,7 +8,7 @@ public record GateSpotBatchOrder
     /// <summary>
     /// Order ID
     /// </summary>
-    [JsonProperty("order_id")]
+    [JsonProperty("order_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long OrderId { get; set; }
     
     /// <summary>
@@ -141,6 +141,10 @@ public record GateSpotBatchOrder
     /// </summary>
     [JsonProperty("auto_repay")]
     public bool? AutoRepay { get; set; }
+
+    /// <summary>Simple Earn redemption setting when returned by Gate.</summary>
+    [JsonProperty("use_earn"), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool? UseEarn { get; set; }
 
     /// <summary>
     /// Amount left to fill

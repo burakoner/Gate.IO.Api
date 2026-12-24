@@ -16,6 +16,23 @@ public class GateSwapRestApiClient
     // Constructor
     internal GateSwapRestApiClient(GateRestApiClient root) => _ = root;
 
+    /// <summary>Query public Flash Swap V1 currency pairs. No quote or order is submitted.</summary>
+    public async Task<RestCallResult<List<GateSwapCurrencyPair>>> GetCurrencyPairsAsync(string assetName, GateSwapSide side, string region = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(assetName)) throw new ArgumentException("An asset is required", nameof(assetName));
+        if (side is not (GateSwapSide.Buy or GateSwapSide.Sell)) throw new ArgumentOutOfRangeException(nameof(side));
+        if (region != null && (string.IsNullOrWhiteSpace(region) || region.Any(char.IsControl)))
+            throw new ArgumentException("Specify a single region header", nameof(region));
+        var query = new ParameterCollection { { "asset_name", assetName }, { "side", (int)side } };
+        var headers = region == null ? null : new Dictionary<string, string> { ["X-Gate-Region"] = region };
+        var result = await _.SendRequestInternal<GateSwapCurrencyPairList>(_.GetUrl(api, v4, "flash-swap", "v1/currency-pair"),
+            HttpMethod.Get, ct, false, queryParameters: query, headerParameters: headers);
+        if (!result.Success) return result.As<List<GateSwapCurrencyPair>>(default);
+        if (result.Data?.Pairs == null || result.Data.Pairs.Any(x => x == null))
+            return result.AsError<List<GateSwapCurrencyPair>>(new DeserializeError("Invalid currency_pair list", null));
+        return result.As(result.Data.Pairs);
+    }
+
     /// <summary>
     /// List All Supported Currency Pairs In Flash Swap
     /// BTC_GT represents selling BTC and buying GT. The limits for each currency may vary across different currency pairs.

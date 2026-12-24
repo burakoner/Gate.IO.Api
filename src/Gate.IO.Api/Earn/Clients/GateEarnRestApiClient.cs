@@ -611,8 +611,13 @@ public class GateEarnRestApiClient
     /// <param name="items">Investment portfolio</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    [Obsolete("Specify GateEarnAutoInvestAssetType explicitly. Gate requires asset_type since v4.106.170.")]
     public Task<RestCallResult<GateEarnAutoInvestMinimumAmount>> GetAutoInvestMinimumAmountAsync(string money, IEnumerable<GateEarnAutoInvestPortfolioItem> items, CancellationToken ct = default)
-        => GetAutoInvestMinimumAmountAsync(new GateEarnAutoInvestMinInvestAmountRequest { Money = money, Items = items }, ct);
+        => throw new ArgumentException("Specify the asset type using the overload with GateEarnAutoInvestAssetType.");
+
+    /// <summary>Query the minimum investment for an explicit asset class and portfolio.</summary>
+    public Task<RestCallResult<GateEarnAutoInvestMinimumAmount>> GetAutoInvestMinimumAmountAsync(GateEarnAutoInvestAssetType assetType, string money, IEnumerable<GateEarnAutoInvestPortfolioItem> items, CancellationToken ct = default)
+        => GetAutoInvestMinimumAmountAsync(new GateEarnAutoInvestMinInvestAmountRequest { AssetType = assetType, Money = money, Items = items }, ct);
 
     /// <summary>
     /// Get minimum investment amount
@@ -622,14 +627,19 @@ public class GateEarnRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateEarnAutoInvestMinimumAmount>> GetAutoInvestMinimumAmountAsync(GateEarnAutoInvestMinInvestAmountRequest request, CancellationToken ct = default)
     {
-        var items = BuildAutoInvestItems(request.Items);
-        if (items == null || items.Count == 0)
-            throw new ArgumentException("Items must contain at least one portfolio item", nameof(request.Items));
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.Money is not ("USDT" or "BTC")) throw new ArgumentException("Specify USDT or BTC", nameof(request.Money));
+        if (request.AssetType is not (GateEarnAutoInvestAssetType.Cryptocurrency or GateEarnAutoInvestAssetType.Stock))
+            throw new ArgumentException("Specify cryptocurrency or TradFi stock", nameof(request.AssetType));
+        var items = request.Items?.ToList();
+        if (items == null || items.Count == 0 || items.Any(x => string.IsNullOrWhiteSpace(x?.Asset)))
+            throw new ArgumentException("Specify a portfolio with a named asset for each item", nameof(request.Items));
 
         var parameters = new ParameterCollection
         {
             { "money", request.Money },
-            { "items", items },
+            { "asset_type", (int)request.AssetType },
+            { "items", BuildAutoInvestItems(items) },
         };
 
         return _.SendRequestInternal<GateEarnAutoInvestMinimumAmount>(_.GetUrl(api, v4, earn, "autoinvest/min_invest_amount"), HttpMethod.Post, ct, true, bodyParameters: parameters);
@@ -758,8 +768,12 @@ public class GateEarnRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
-    public Task<RestCallResult<GateEarnFixedTermProductPage>> GetFixedTermProductsAsync(GateEarnFixedTermProductQueryRequest request, CancellationToken ct = default)
+    public async Task<RestCallResult<GateEarnFixedTermProductPage>> GetFixedTermProductsAsync(GateEarnFixedTermProductQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.Page <= 0 || request.Limit <= 0) throw new ArgumentException("Page and limit must be positive", nameof(request));
+        if (request.Type.HasValue && !Enum.IsDefined(typeof(GateEarnFixedTermProductType), request.Type.Value))
+            throw new ArgumentOutOfRangeException(nameof(request.Type));
         var parameters = new ParameterCollection
         {
             { "page", request.Page },
@@ -768,7 +782,19 @@ public class GateEarnRestApiClient
         parameters.AddOptional("asset", request.Asset);
         if (request.Type.HasValue) parameters.Add("type", (int)request.Type.Value);
 
-        return SendFixedTermDataRequestAsync<GateEarnFixedTermProductPage>("fixed-term/product", HttpMethod.Get, ct, queryParameters: parameters);
+        parameters.AddOptional("status", request.Status);
+        parameters.AddOptional("show_status", request.ShowStatus);
+        var result = await _.SendRequestInternal<JObject>(_.GetUrl(api, v4, earn, "fixed-term/product"), HttpMethod.Get, ct, queryParameters: parameters);
+        if (!result.Success) return result.As<GateEarnFixedTermProductPage>(default);
+        var root = result.Data;
+        if (root?["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
+            return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Missing fixed-term product code", null));
+        if (code != 0)
+            return result.AsError<GateEarnFixedTermProductPage>(new ServerError(code, root["message"]?.ToString() ?? "Product query rejected"));
+        if (root["message"]?.Type != JTokenType.String || root["timestamp"]?.Type != JTokenType.Integer || root["data"] is not JObject data)
+            return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Incomplete fixed-term product response", null));
+        try { return result.As(data.ToObject<GateEarnFixedTermProductPage>()); }
+        catch (JsonException) { return result.AsError<GateEarnFixedTermProductPage>(new DeserializeError("Malformed fixed-term product page", null)); }
     }
 
     /// <summary>

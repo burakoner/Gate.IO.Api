@@ -49,6 +49,8 @@ public class GateTradFiRestApiClient
         }
 
         var data = result.Data?.Data;
+        if (data == null && (typeof(T) == typeof(GateTradFiOrderUpdateResult) || typeof(T) == typeof(GateTradFiOrderLog)))
+            return result.AsError<T>(new DeserializeError("Missing TradFi order data", null));
         if (data == null && typeof(T) == typeof(object))
             data = (T)(object)new object();
 
@@ -370,7 +372,7 @@ public class GateTradFiRestApiClient
     }
 
     /// <summary>
-    /// Modify order
+    /// Modify order. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
     /// </summary>
     /// <param name="orderId">Actual created order ID, not the submission queue task ID</param>
     /// <param name="price">Price</param>
@@ -387,7 +389,7 @@ public class GateTradFiRestApiClient
         }, ct);
 
     /// <summary>
-    /// Modify order
+    /// Modify order. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
     /// </summary>
     /// <param name="orderId">Order ID</param>
     /// <param name="request">Order update request</param>
@@ -395,12 +397,21 @@ public class GateTradFiRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateTradFiOrderUpdateResult>> UpdateOrderAsync(long orderId, GateTradFiOrderUpdateRequest request, CancellationToken ct = default)
     {
+        if (orderId <= 0) throw new ArgumentOutOfRangeException(nameof(orderId));
+        if (request == null) throw new ArgumentNullException(nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddString("price", request.Price);
         parameters.AddOptionalString("price_tp", request.TakeProfitPrice);
         parameters.AddOptionalString("price_sl", request.StopLossPrice);
 
-        return SendTradFiDataRequestAsync<GateTradFiOrderUpdateResult>("orders/{order_id}".Replace("{order_id}", orderId.ToString()), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        return SendTradFiDataRequestAsync<GateTradFiOrderUpdateResult>("orders/{order_id}".Replace("{order_id}", orderId.ToString(CultureInfo.InvariantCulture)), HttpMethod.Put, ct, true, bodyParameters: parameters);
+    }
+
+    /// <summary>Look up order details using a log ID. Do not substitute an order ID or infer the log ID.</summary>
+    public Task<RestCallResult<GateTradFiOrderLog>> GetOrderByLogIdAsync(long logId, CancellationToken ct = default)
+    {
+        if (logId <= 0) throw new ArgumentOutOfRangeException(nameof(logId));
+        return SendTradFiDataRequestAsync<GateTradFiOrderLog>("orders/log/" + logId.ToString(CultureInfo.InvariantCulture), HttpMethod.Get, ct, true);
     }
 
     /// <summary>
@@ -459,7 +470,7 @@ public class GateTradFiRestApiClient
         => SendTradFiListRequestAsync<GateTradFiPosition>("positions", HttpMethod.Get, ct, true);
 
     /// <summary>
-    /// Modify position
+    /// Modify position. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="takeProfitPrice">Take profit price</param>
@@ -474,7 +485,7 @@ public class GateTradFiRestApiClient
         }, ct);
 
     /// <summary>
-    /// Modify position
+    /// Modify position. Gate clears each omitted or zero TP/SL. Pass the original price explicitly to keep it.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="request">Position update request</param>
@@ -482,15 +493,17 @@ public class GateTradFiRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<object>> UpdatePositionAsync(long positionId, GateTradFiPositionUpdateRequest request, CancellationToken ct = default)
     {
+        if (positionId <= 0) throw new ArgumentOutOfRangeException(nameof(positionId));
+        if (request == null) throw new ArgumentNullException(nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddOptionalString("price_tp", request.TakeProfitPrice);
         parameters.AddOptionalString("price_sl", request.StopLossPrice);
 
-        return SendTradFiDataRequestAsync<object>("positions/{position_id}".Replace("{position_id}", positionId.ToString()), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        return SendTradFiDataRequestAsync<object>("positions/{position_id}".Replace("{position_id}", positionId.ToString(CultureInfo.InvariantCulture)), HttpMethod.Put, ct, true, bodyParameters: parameters);
     }
 
     /// <summary>
-    /// Close position
+    /// Close position. Use 1 with positive volume for a partial close. Type 2 closes fully and ignores volume.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="closeType">Close position type</param>
@@ -505,7 +518,7 @@ public class GateTradFiRestApiClient
         }, ct);
 
     /// <summary>
-    /// Close position
+    /// Close position. Use 1 with positive volume for a partial close. Type 2 closes fully and ignores volume.
     /// </summary>
     /// <param name="positionId">Position ID</param>
     /// <param name="request">Close position request</param>
@@ -513,13 +526,18 @@ public class GateTradFiRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<object>> ClosePositionAsync(long positionId, GateTradFiClosePositionRequest request, CancellationToken ct = default)
     {
+        if (positionId <= 0) throw new ArgumentOutOfRangeException(nameof(positionId));
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.CloseType is not (1 or 2)) throw new ArgumentOutOfRangeException(nameof(request.CloseType));
+        if (request.CloseType == 1 && request.CloseVolume is not > 0)
+            throw new ArgumentException("Partial close requires a positive volume", nameof(request.CloseVolume));
         var parameters = new ParameterCollection
         {
             { "close_type", request.CloseType },
         };
         parameters.AddOptionalString("close_volume", request.CloseVolume);
 
-        return SendTradFiDataRequestAsync<object>("positions/{position_id}/close".Replace("{position_id}", positionId.ToString()), HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendTradFiDataRequestAsync<object>("positions/{position_id}/close".Replace("{position_id}", positionId.ToString(CultureInfo.InvariantCulture)), HttpMethod.Post, ct, true, bodyParameters: parameters);
     }
 
     /// <summary>

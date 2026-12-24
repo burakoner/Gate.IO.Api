@@ -1,14 +1,14 @@
-# Futures REST reconciliation — 02 October 2026
+# Futures REST reconciliation — 02 October 2026, updated 24 December 2026
 
-Release `v4.106.126` is closed against the current whole [official Futures reference](https://www.gate.com/docs/developers/apiv4/en/futures/), using the [changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) as an endpoint index rather than a historical schema fence. This completes the Futures group, not the whole catch-up. Progress and remaining work are owned by [EXECUTION_PLAN.md](EXECUTION_PLAN.md).
+Release `v4.106.126` is closed against the October [official Futures reference](https://www.gate.com/docs/developers/apiv4/en/futures/), using the [changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) as an endpoint index rather than a historical schema fence. This completes the Futures group, not the whole catch-up. Progress and remaining work are owned by [EXECUTION_PLAN.md](EXECUTION_PLAN.md).
 
 ## Coverage and evidence
 
-The current module has 71 HTTP-method/path operations on 64 distinct paths: 17 public and 54 signed. [FuturesRestCoverageTests](tests/Gate.IO.Api.Tests/Futures/FuturesRestCoverageTests.cs) contains the executable method/path/auth inventory. Its 73 cases include trading/mark/index variants of the same candle operation; each is verified on BTC, USDT and USD1 with dummy credentials and independently calculated HMAC signatures. This establishes local request construction, not market availability or live financial acceptance.
+The current module has 72 HTTP-method/path operations on 65 distinct paths: 18 public and 54 signed. [FuturesRestCoverageTests](tests/Gate.IO.Api.Tests/Futures/FuturesRestCoverageTests.cs) contains the executable method/path/auth inventory. Its 74 cases include trading/mark/index variants of the same candle operation; each is verified on BTC, USDT and USD1 with dummy credentials and independently calculated HMAC signatures. This establishes local request construction, not market availability or live financial acceptance.
 
 | Family | Operations | Paths | Authentication |
 | --- | ---: | ---: | --- |
-| Public contracts, ADL, markets, funding, insurance, statistics and risk | 17 | 17 | Public, including POST funding_rates |
+| Public contracts, ADL, markets, funding, insurance, statistics, risk and RPI depth | 18 | 18 | Public, including POST funding_rates |
 | Accounts, positions, holding/hedge modes, margin, leverage and risk | 18 | 18 | Signed |
 | Standard/list/history orders, batches, BBO and countdown | 12 | 8 | Signed |
 | Private trades, position close/liquidation/ADL histories and fees | 6 | 6 | Signed |
@@ -30,12 +30,14 @@ Document disagreements are handled explicitly:
 
 - Ordinary candle description documents natural `1w`/`30d`, but its enum table omits them. Support the description while keeping premium-index intervals separate; no live acceptance claim.
 - Batch funding schema is flat while its example is nested. Decode both, reject other shapes instead of returning empty success.
-- Trail stop/update examples are flat while their schemas wrap `order`. Decode both and require a usable positive identity. Creation/detail business codes must be explicit integers; nonzero is an error even with HTTP 200.
+- December reference supersedes the old flat responses. All seven trail calls require an integer business code and the corresponding `data.id`, `data.order`, `data.orders` or `data.change_log`. Nonzero is failure even for HTTP 200. The envelope timestamp is in milliseconds. Creation requires `price_type` 1, 2 or 3. Order IDs stay exact Int64 values.
 - Price-order single amendment's example adds `contract`, but its writable schema does not. Keep the schema-based contract from earlier turns.
 - Chase body settlement is explicitly overridden by its path. Preserve it; do not apply price-order amendment's strict matching rule to Chase.
 - BBO auto_size requires size=0 but does not document standard orders' reduce_only=true prerequisite. A review regression ensures omission/false/true is preserved without importing that restriction.
 
 Fail-closed checks for useful strategy containers and countdown timestamps are client hardening, not assertions that the generated schema marks every response property required. Empty documented lists remain valid. Batch item errors and failed strategy states stay visible; ACK, RESULT, an ID or HTTP success alone proves no terminal financial outcome. The client does not look up account/order state, retry, select instructions or cancel holdings to change mode.
+
+The December amendment path ends in `price_orders/amend/{order_id}` with the same ID also in the JSON body. Detail HTTP 205 fails even when the response is empty. Spot and Futures RPI books are public and require both sides of the depth. Standard and BBO order RPI access is explicit, never applied to batches. Trade queries can opt into microseconds independently. See [December regressions](tests/Gate.IO.Api.Tests/Futures/FuturesDecemberContractTests.cs).
 
 ## Verification and limits
 
@@ -47,4 +49,4 @@ The same review closed the recorded Local/UTC filter defect in both Futures clie
 
 336 new tests, 616 focused Futures/Delivery tests and 1,068 total offline tests passed. [FuturesCatchUpTests](tests/Gate.IO.Api.Tests/Futures/FuturesCatchUpTests.cs) covers the additional contract and safety regressions; existing single/price-order and shared Delivery tests remain green. Release builds for netstandard2.0/netstandard2.1, examples and tests passed with zero warnings/errors. PublicIntegration/LiveCapture were excluded and examples were not run.
 
-USD1 here is REST only: no added WebSocket, Delivery or DeFi settlement. Package/assembly versions remain 4.106.116; nothing is published or pushed. The website's 145/146 changelog gap and non-Futures catch-up groups remain unverified/open.
+USD1 here is REST only: no added WebSocket, Delivery or DeFi settlement. The package version is 4.106.144. See the execution plan for December verification, open scopes and gaps. Nothing is published or pushed.

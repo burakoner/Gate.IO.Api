@@ -551,7 +551,7 @@ internal class Program
         var earn_16 = await api.Earn.StopAutoInvestPlanAsync(new GateEarnAutoInvestPlanStopRequest { PlanId = 1_000_000_001 });
         var earn_17 = await api.Earn.AddAutoInvestPositionAsync(new GateEarnAutoInvestAddPositionRequest { PlanId = 1_000_000_001, Amount = 100.0m });
         var earn_18 = await api.Earn.GetAutoInvestCoinsAsync("USDT");
-        var earn_19 = await api.Earn.GetAutoInvestMinimumAmountAsync(new GateEarnAutoInvestMinInvestAmountRequest { Money = "USDT", Items = new[] { new GateEarnAutoInvestPortfolioItem { Asset = "BTC", Ratio = 100.0m } } });
+        var earn_19 = await api.Earn.GetAutoInvestMinimumAmountAsync(new GateEarnAutoInvestMinInvestAmountRequest { AssetType = GateEarnAutoInvestAssetType.Cryptocurrency, Money = "USDT", Items = new[] { new GateEarnAutoInvestPortfolioItem { Asset = "BTC", Ratio = 100.0m } } });
         var earn_20 = await api.Earn.GetAutoInvestExecutionRecordsAsync(new GateEarnAutoInvestExecutionRecordsRequest { PlanId = 1_000_000_001, Page = 1, PageSize = 20 });
         var earn_21 = await api.Earn.GetAutoInvestOrderDetailsAsync(new GateEarnAutoInvestOrderDetailsRequest { PlanId = 1_000_000_001, RecordId = 1_000_000_002 });
         var earn_22 = await api.Earn.GetAutoInvestConfigAsync();
@@ -633,7 +633,7 @@ internal class Program
         var p2p_14 = await api.P2p.GetAdvertisementsAsync(new GateP2pMarketAdListRequest { Asset = "USDT", FiatUnit = "USD", TradeType = GateP2pOrderSide.Sell });
         var p2p_15 = await api.P2p.GetChatHistoryAsync(new GateP2pChatHistoryRequest { TransactionId = 40_000_001, LastReceived = DateTime.UtcNow.AddMinutes(-10), FirstReceived = DateTime.UtcNow.AddHours(-1) });
         var p2p_16 = await api.P2p.SendChatMessageAsync(new GateP2pSendChatMessageRequest { TransactionId = 40_000_001, Type = GateP2pChatMessageType.Text, Message = "Payment completed, please check" });
-        var p2p_17 = await api.P2p.UploadChatFileAsync(new GateP2pUploadChatFileRequest { ContentType = "image/png", Base64Content = "BASE64-CONTENT" });
+        var p2p_17 = await api.P2p.PreUploadChatFileAsync("image/png");
         var p2p_18 = await api.P2p.SetMerchantWorkHoursAsync(new GateP2pMerchantWorkHoursRequest { WorkStatus = GateP2pMerchantWorkMode.CustomHours, CycleType = GateP2pMerchantWorkCycle.Weekly, DayOfWeek = "1,2,3,4,5", TimeZone = "+3", StartTime = "09:00", EndTime = "18:00" });
 
         // Bot Methods

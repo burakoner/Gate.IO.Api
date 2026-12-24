@@ -107,12 +107,25 @@ public class GateFuturesRestApiClient
         return _.SendRequestInternal<GateFuturesOrderBook>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, false, queryParameters: parameters);
     }
 
+    internal Task<RestCallResult<GateFuturesOrderBook>> GetRpiOrderBookAsync(GateFuturesSettlement settle, string contract, decimal? interval, int? limit, bool? withId, CancellationToken ct)
+    {
+        GateFuturesPriceOrderValidation.Contract(contract, required: true);
+        if (interval < 0) throw new ArgumentOutOfRangeException(nameof(interval));
+        if (limit <= 0) throw new ArgumentOutOfRangeException(nameof(limit));
+        var parameters = new ParameterCollection { { "contract", contract } };
+        parameters.AddOptionalString("interval", interval);
+        parameters.AddOptional("limit", limit);
+        parameters.AddOptional("with_id", withId?.ToString().ToLowerInvariant());
+        var endpoint = $"{MapConverter.GetString(settle)}/rpi_order_book";
+        return _.SendRequestInternal<GateFuturesOrderBook>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, false, queryParameters: parameters);
+    }
+
     // Futures trading history
     internal Task<RestCallResult<List<GateFuturesTrade>>> GetTradesAsync(GateFuturesSettlement settle, string contract, DateTime from, DateTime to, int limit = 100, int offset = 0, long? lastId = null, CancellationToken ct = default)
     => GetTradesAsync(settle, contract, GateFuturesRequestTime.Seconds(from), GateFuturesRequestTime.Seconds(to), limit, offset, lastId, ct);
 
     // Futures trading history
-    internal Task<RestCallResult<List<GateFuturesTrade>>> GetTradesAsync(GateFuturesSettlement settle, string contract, long? from = null, long? to = null, int limit = 100, int offset = 0, long? lastId = null, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesTrade>>> GetTradesAsync(GateFuturesSettlement settle, string contract, long? from = null, long? to = null, int limit = 100, int offset = 0, long? lastId = null, CancellationToken ct = default, bool requestMicroseconds = false)
     {
         GateFuturesPriceOrderValidation.Contract(contract, required: true);
         var parameters = new ParameterCollection
@@ -126,7 +139,8 @@ public class GateFuturesRestApiClient
         parameters.AddOptionalParameter("to", to);
 
         var endpoint = "{settle}/trades".Replace("{settle}", MapConverter.GetString(settle));
-        return _.SendRequestInternal<List<GateFuturesTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, false, queryParameters: parameters);
+        return _.SendRequestInternal<List<GateFuturesTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, false, queryParameters: parameters,
+            headerParameters: requestMicroseconds ? new Dictionary<string, string> { ["timeUnit"] = "microsecond" } : null);
     }
 
     // Get futures candlesticks
@@ -623,6 +637,7 @@ public class GateFuturesRestApiClient
         parameters.AddOptionalString("tpsl_sl_trigger_price", request.StopLossTriggerPrice);
         parameters.AddOptional("tpsl_tp_bbo_type", request.TakeProfitBboType);
         parameters.AddOptional("tpsl_sl_bbo_type", request.StopLossBboType);
+        parameters.AddOptional("rpi_taker_access", request.RpiTakerAccess);
 
         var endpoint = "{settle}/orders".Replace("{settle}", MapConverter.GetString(settle));
         return _.SendRequestInternal<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Post, ct, true, bodyParameters: parameters);
@@ -688,7 +703,12 @@ public class GateFuturesRestApiClient
     internal Task<RestCallResult<List<GateFuturesBatchOrder>>> PlaceOrdersAsync(GateFuturesSettlement settle, IEnumerable<GateFuturesOrderRequest> requests, CancellationToken ct = default)
     {
         var orders = GateFuturesOrderValidation.Batch(requests, 10, nameof(requests));
-        foreach (var request in orders) GateFuturesOrderValidation.Create(request);
+        foreach (var request in orders)
+        {
+            GateFuturesOrderValidation.Create(request);
+            if (request.RpiTakerAccess.HasValue)
+                throw new ArgumentException("rpi_taker_access is not supported on batch orders", nameof(requests));
+        }
 
         var parameters = new ParameterCollection();
         parameters.SetBody(orders);
@@ -745,7 +765,7 @@ public class GateFuturesRestApiClient
     }
 
     // List personal trading history
-    internal Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesSettlement settle, string contract = null, long? orderId = null, int limit = 100, int offset = 0, long? lastId = null, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesSettlement settle, string contract = null, long? orderId = null, int limit = 100, int offset = 0, long? lastId = null, CancellationToken ct = default, bool requestMicroseconds = false)
     {
         GateFuturesPriceOrderValidation.Contract(contract, required: false);
         var parameters = new ParameterCollection
@@ -758,7 +778,8 @@ public class GateFuturesRestApiClient
         parameters.AddOptionalParameter("order", orderId);
 
         var endpoint = "{settle}/my_trades".Replace("{settle}", MapConverter.GetString(settle));
-        return _.SendRequestInternal<List<GateFuturesUserTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return _.SendRequestInternal<List<GateFuturesUserTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters,
+            headerParameters: requestMicroseconds ? new Dictionary<string, string> { ["timeUnit"] = "microsecond" } : null);
     }
 
     // List personal trading history by time range
@@ -766,7 +787,7 @@ public class GateFuturesRestApiClient
         => GetUserTradesAsync(settle, contract, GateFuturesRequestTime.Seconds(from), GateFuturesRequestTime.Seconds(to), role, limit, offset, ct);
 
     // List personal trading history by time range
-    internal Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesSettlement settle, string contract = null, long? from = null, long? to = null, GateFuturesTradeRole? role = null, int limit = 100, int offset = 0, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesSettlement settle, string contract = null, long? from = null, long? to = null, GateFuturesTradeRole? role = null, int limit = 100, int offset = 0, CancellationToken ct = default, bool requestMicroseconds = false)
     {
         GateFuturesPriceOrderValidation.Contract(contract, required: false);
         var parameters = new ParameterCollection
@@ -780,7 +801,8 @@ public class GateFuturesRestApiClient
         parameters.AddOptionalEnum("role", role);
 
         var endpoint = "{settle}/my_trades_timerange".Replace("{settle}", MapConverter.GetString(settle));
-        return _.SendRequestInternal<List<GateFuturesUserTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return _.SendRequestInternal<List<GateFuturesUserTrade>>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters,
+            headerParameters: requestMicroseconds ? new Dictionary<string, string> { ["timeUnit"] = "microsecond" } : null);
     }
 
     // List position close history
@@ -934,7 +956,7 @@ public class GateFuturesRestApiClient
     }
 
     // Create trail order
-    internal async Task<RestCallResult<long>> PlaceTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderRequest request, CancellationToken ct = default)
+    internal Task<RestCallResult<long>> PlaceTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderRequest request, CancellationToken ct = default)
     {
         GateFuturesStrategyValidation.Trail(request);
         var parameters = new ParameterCollection
@@ -944,7 +966,7 @@ public class GateFuturesRestApiClient
         parameters.AddString("amount", request.Amount);
         parameters.AddOptionalString("activation_price", request.ActivationPrice);
         parameters.AddOptional("is_gte", request.IsGreaterThanOrEqual);
-        parameters.AddOptional("price_type", request.PriceType.HasValue ? (int?)request.PriceType.Value : null);
+        parameters.Add("price_type", (int)request.PriceType.Value);
         parameters.AddOptional("price_offset", request.PriceOffset);
         parameters.AddOptional("reduce_only", request.ReduceOnly);
         parameters.AddOptional("position_related", request.PositionRelated);
@@ -953,13 +975,7 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("position_mode", request.PositionMode);
 
         var endpoint = "{settle}/autoorder/v1/trail/create".Replace("{settle}", MapConverter.GetString(settle));
-        var result = await _.SendRequestInternal<GateFuturesTrailOrderCreateResponse>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Post, ct, true, bodyParameters: parameters);
-        if (!result.Success) return result.As<long>(default);
-        var error = TrailEnvelopeError(result.Data?.Code, result.Data?.Message);
-        if (error != null) return result.AsError<long>(error);
-        if (result.Data?.Data?.OrderId is not > 0)
-            return result.AsError<long>(new DeserializeError("Trail creation response omitted a positive order ID", result.Data));
-        return result.As(result.Data.Data.OrderId);
+        return SendTrailAsync<long>(endpoint, HttpMethod.Post, parameters, "id", ct);
     }
 
     // Terminate trail order
@@ -973,11 +989,11 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("text", request.ClientOrderId);
 
         var endpoint = "{settle}/autoorder/v1/trail/stop".Replace("{settle}", MapConverter.GetString(settle));
-        return SendTrailOrderResponseAsync(endpoint, parameters, ct);
+        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct);
     }
 
     // Batch terminate trail orders
-    internal async Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelTrailOrdersAsync(GateFuturesSettlement settle, GateFuturesTrailOrdersCancelRequest request, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesTrailOrder>>> CancelTrailOrdersAsync(GateFuturesSettlement settle, GateFuturesTrailOrdersCancelRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         GateFuturesPriceOrderValidation.Contract(request.Contract);
@@ -987,14 +1003,11 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("related_position", request.RelatedPosition);
 
         var endpoint = "{settle}/autoorder/v1/trail/stop_all".Replace("{settle}", MapConverter.GetString(settle));
-        var result = await _.SendRequestInternal<GateFuturesTrailOrderListResponse>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Post, ct, true, bodyParameters: parameters);
-        if (result.Success && result.Data?.Orders == null)
-            return result.AsError<List<GateFuturesTrailOrder>>(new DeserializeError("Trail response omitted its orders list", result.Data));
-        return result.As(result.Data?.Orders ?? []);
+        return SendTrailAsync<List<GateFuturesTrailOrder>>(endpoint, HttpMethod.Post, parameters, "orders", ct);
     }
 
     // Get trail order list
-    internal async Task<RestCallResult<List<GateFuturesTrailOrder>>> GetTrailOrdersAsync(GateFuturesSettlement settle, GateFuturesTrailOrderQueryRequest request, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesTrailOrder>>> GetTrailOrdersAsync(GateFuturesSettlement settle, GateFuturesTrailOrderQueryRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         GateFuturesPriceOrderValidation.Contract(request.Contract);
@@ -1019,14 +1032,11 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("side", request.Side);
 
         var endpoint = "{settle}/autoorder/v1/trail/list".Replace("{settle}", MapConverter.GetString(settle));
-        var result = await _.SendRequestInternal<GateFuturesTrailOrderListResponse>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters);
-        if (result.Success && result.Data?.Orders == null)
-            return result.AsError<List<GateFuturesTrailOrder>>(new DeserializeError("Trail response omitted its orders list", result.Data));
-        return result.As(result.Data?.Orders ?? []);
+        return SendTrailAsync<List<GateFuturesTrailOrder>>(endpoint, HttpMethod.Get, parameters, "orders", ct);
     }
 
     // Get trail order details
-    internal async Task<RestCallResult<GateFuturesTrailOrder>> GetTrailOrderAsync(GateFuturesSettlement settle, long orderId, CancellationToken ct = default)
+    internal Task<RestCallResult<GateFuturesTrailOrder>> GetTrailOrderAsync(GateFuturesSettlement settle, long orderId, CancellationToken ct = default)
     {
         GateFuturesPriceOrderValidation.OrderId(orderId);
         var parameters = new ParameterCollection
@@ -1035,13 +1045,7 @@ public class GateFuturesRestApiClient
         };
 
         var endpoint = "{settle}/autoorder/v1/trail/detail".Replace("{settle}", MapConverter.GetString(settle));
-        var result = await _.SendRequestInternal<GateFuturesTrailOrderDetailResponse>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters);
-        if (!result.Success) return result.As<GateFuturesTrailOrder>(default);
-        var error = TrailEnvelopeError(result.Data?.Code, result.Data?.Message);
-        if (error != null) return result.AsError<GateFuturesTrailOrder>(error);
-        if (result.Data?.Data?.Order?.OrderId is not > 0)
-            return result.AsError<GateFuturesTrailOrder>(new DeserializeError("Trail detail response omitted an order", result.Data));
-        return result.As(result.Data.Data.Order);
+        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Get, parameters, "order", ct);
     }
 
     // Update trail order
@@ -1061,34 +1065,43 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("price_offset", request.PriceOffset);
 
         var endpoint = "{settle}/autoorder/v1/trail/update".Replace("{settle}", MapConverter.GetString(settle));
-        return SendTrailOrderResponseAsync(endpoint, parameters, ct);
+        return SendTrailAsync<GateFuturesTrailOrder>(endpoint, HttpMethod.Post, parameters, "order", ct);
     }
 
-    private static Error TrailEnvelopeError(JToken code, string message)
+    private async Task<RestCallResult<T>> SendTrailAsync<T>(string endpoint, HttpMethod method, ParameterCollection parameters, string field, CancellationToken ct)
     {
+        var result = await _.SendRequestInternal<GateFuturesTrailResponse>(_.GetUrl(api, v4, futures, endpoint), method, ct, true,
+            queryParameters: method == HttpMethod.Get ? parameters : null,
+            bodyParameters: method == HttpMethod.Post ? parameters : null);
+        if (!result.Success) return result.As<T>(default);
+        var code = result.Data?.Code;
         if (code?.Type != JTokenType.Integer || !int.TryParse(code.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-            return new DeserializeError("Trail envelope requires an integer status code", code);
-        return value == 0 ? null : new ServerError(value, message ?? "Trail business error");
-    }
+            return result.AsError<T>(new DeserializeError("Trail response requires an integer code", null));
+        if (value != 0)
+            return result.AsError<T>(new ServerError(value, result.Data.Message ?? "Trail business error"));
 
-    private async Task<RestCallResult<GateFuturesTrailOrder>> SendTrailOrderResponseAsync(string endpoint, ParameterCollection parameters, CancellationToken ct)
-    {
-        // The reference's stop/update examples are flat; their schema wraps the same object in 'order'.
-        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Post, ct, true, bodyParameters: parameters);
-        if (!result.Success) return result.As<GateFuturesTrailOrder>(default);
-        var order = result.Data is JObject root ? (root.ContainsKey("order") ? root["order"] as JObject : root) : null;
-        if (order?["id"] == null) return result.AsError<GateFuturesTrailOrder>(new DeserializeError("Trail response omitted an order ID", result.Data));
+        var token = (result.Data.Data as JObject)?[field];
+        if (token == null || token.Type == JTokenType.Null)
+            return result.AsError<T>(new DeserializeError($"Missing trail data.{field}", null));
         try
         {
-            var data = order.ToObject<GateFuturesTrailOrder>();
-            if (data?.OrderId is not > 0) return result.AsError<GateFuturesTrailOrder>(new DeserializeError("Trail response has no positive order ID", result.Data));
+            if (field == "id" && token.Type is not (JTokenType.Integer or JTokenType.String))
+                throw new JsonSerializationException();
+            var data = token.ToObject<T>();
+            if (data is long id && id <= 0 || data is GateFuturesTrailOrder order && order.OrderId <= 0
+                || data is List<GateFuturesTrailOrder> orders && orders.Any(x => x?.OrderId is not > 0)
+                || data is List<GateFuturesTrailOrderChange> changes && changes.Any(x => x == null))
+                throw new JsonSerializationException();
             return result.As(data);
         }
-        catch (JsonException exception) { return result.AsError<GateFuturesTrailOrder>(new DeserializeError(exception.Message, result.Data)); }
+        catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
+        {
+            return result.AsError<T>(new DeserializeError($"Invalid trail data.{field}", null));
+        }
     }
 
     // Get trail order user modification records
-    internal async Task<RestCallResult<List<GateFuturesTrailOrderChange>>> GetTrailOrderChangeLogAsync(GateFuturesSettlement settle, GateFuturesTrailOrderChangeLogQueryRequest request, CancellationToken ct = default)
+    internal Task<RestCallResult<List<GateFuturesTrailOrderChange>>> GetTrailOrderChangeLogAsync(GateFuturesSettlement settle, GateFuturesTrailOrderChangeLogQueryRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         GateFuturesPriceOrderValidation.OrderId(request.OrderId);
@@ -1101,10 +1114,7 @@ public class GateFuturesRestApiClient
         parameters.AddOptional("page_size", request.PageSize);
 
         var endpoint = "{settle}/autoorder/v1/trail/change_log".Replace("{settle}", MapConverter.GetString(settle));
-        var result = await _.SendRequestInternal<GateFuturesTrailOrderChangeLogResponse>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true, queryParameters: parameters);
-        if (result.Success && result.Data?.ChangeLog == null)
-            return result.AsError<List<GateFuturesTrailOrderChange>>(new DeserializeError("Trail response omitted its change-log list", result.Data));
-        return result.As(result.Data?.ChangeLog ?? []);
+        return SendTrailAsync<List<GateFuturesTrailOrderChange>>(endpoint, HttpMethod.Get, parameters, "change_log", ct);
     }
 
     // Create a chase order
@@ -1289,12 +1299,14 @@ public class GateFuturesRestApiClient
     // Modify a price-triggered order
     internal Task<RestCallResult<GateFuturesPriceTriggeredOrderId>> AmendPriceTriggeredOrderAsync(GateFuturesSettlement settle, GateFuturesPriceTriggeredOrderUpdateRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { }; // Keep the signed path and body on the same order ID.
         GateFuturesPriceOrderValidation.Amend(settle, request);
 
         var parameters = new ParameterCollection();
         parameters.SetBody(request);
 
-        var endpoint = "{settle}/price_orders/amend".Replace("{settle}", MapConverter.GetString(settle));
+        var endpoint = $"{MapConverter.GetString(settle)}/price_orders/amend/{request.OrderId.ToString(CultureInfo.InvariantCulture)}";
         return _.SendRequestInternal<GateFuturesPriceTriggeredOrderId>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Put, ct, true, bodyParameters: parameters);
     }
 
@@ -1334,14 +1346,32 @@ public class GateFuturesRestApiClient
     }
 
     // Get a price-triggered order
-    internal Task<RestCallResult<GateFuturesPriceTriggeredOrder>> GetPriceTriggeredOrderAsync(GateFuturesSettlement settle, long orderId, CancellationToken ct = default)
+    internal async Task<RestCallResult<GateFuturesPriceTriggeredOrder>> GetPriceTriggeredOrderAsync(GateFuturesSettlement settle, long orderId, CancellationToken ct = default)
     {
         GateFuturesPriceOrderValidation.OrderId(orderId);
 
         var endpoint = "{settle}/price_orders/{order_id}"
             .Replace("{settle}", MapConverter.GetString(settle))
             .Replace("{order_id}", orderId.ToString(CultureInfo.InvariantCulture));
-        return _.SendRequestInternal<GateFuturesPriceTriggeredOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true);
+        var result = await _.SendRequestInternal<JObject>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true);
+        // The gateway can return a business failure with a successful HTTP status, even with no body.
+        if (result.Response?.StatusCode == System.Net.HttpStatusCode.ResetContent)
+        {
+            var code = result.Data?["code"]?.ToString();
+            var label = result.Data?["label"]?.ToString();
+            var message = result.Data?["message"]?.ToString() ?? "Price-triggered order not found";
+            var error = int.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+                ? new ServerError(number, message, label)
+                : new ServerError(message, label ?? code);
+            return result.AsError<GateFuturesPriceTriggeredOrder>(error);
+        }
+        if (!result.Success) return result.As<GateFuturesPriceTriggeredOrder>(default);
+        try
+        {
+            if (result.Data != null) return result.As(result.Data.ToObject<GateFuturesPriceTriggeredOrder>());
+        }
+        catch (JsonException) { }
+        return result.AsError<GateFuturesPriceTriggeredOrder>(new DeserializeError("Invalid price-triggered order response", null));
     }
 
     // Cancel a price-triggered order

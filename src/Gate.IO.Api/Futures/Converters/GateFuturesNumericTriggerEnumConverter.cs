@@ -9,7 +9,8 @@ public class GateFuturesNumericTriggerEnumConverter : JsonConverter
     public override bool CanConvert(Type objectType)
     {
         var type = Nullable.GetUnderlyingType(objectType) ?? objectType;
-        return type == typeof(GateFuturesTriggerStrategy) || type == typeof(GateFuturesTriggerPrice);
+        return type == typeof(GateFuturesTriggerStrategy) || type == typeof(GateFuturesTriggerPrice)
+            || type == typeof(GateFuturesTrailPriceType);
     }
 
     /// <inheritdoc />
@@ -29,7 +30,10 @@ public class GateFuturesNumericTriggerEnumConverter : JsonConverter
         if (type == typeof(GateFuturesTriggerPrice))
             return (GateFuturesTriggerPrice)value;
 
-        throw new JsonSerializationException($"Unsupported Futures numeric trigger enum type: {type}");
+        if (type == typeof(GateFuturesTrailPriceType) && value is >= 1 and <= 3)
+            return (GateFuturesTrailPriceType)value;
+
+        throw new JsonSerializationException($"Invalid Futures numeric trigger enum at {reader.Path}");
     }
 
     /// <inheritdoc />

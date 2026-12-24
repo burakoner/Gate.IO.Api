@@ -8,50 +8,50 @@ public record GateOtcFiatOrderDetail
     /// <summary>
     /// Order ID
     /// </summary>
-    [JsonProperty("order_id")]
+    [JsonProperty("order_id", Required = Required.Always)]
     public string OrderId { get; set; }
 
     /// <summary>
     /// User ID
     /// </summary>
-    [JsonProperty("uid")]
+    [JsonProperty("uid", Required = Required.Always)]
     public string UserId { get; set; }
 
     /// <summary>
     /// Order type
     /// </summary>
-    [JsonProperty("type")]
+    [JsonProperty("type", Required = Required.Always)]
     [JsonConverter(typeof(MapConverter))]
     public GateOtcOrderType Type { get; set; }
 
     /// <summary>
     /// Fiat currency
     /// </summary>
-    [JsonProperty("fiat_currency")]
+    [JsonProperty("fiat_currency", Required = Required.Always)]
     public string FiatCurrency { get; set; }
 
     /// <summary>
     /// Fiat amount
     /// </summary>
-    [JsonProperty("fiat_amount")]
+    [JsonProperty("fiat_amount", Required = Required.Always), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal FiatAmount { get; set; }
 
     /// <summary>
     /// Cryptocurrency
     /// </summary>
-    [JsonProperty("crypto_currency")]
+    [JsonProperty("crypto_currency", Required = Required.Always)]
     public string CryptoCurrency { get; set; }
 
     /// <summary>
     /// Cryptocurrency amount
     /// </summary>
-    [JsonProperty("crypto_amount")]
+    [JsonProperty("crypto_amount", Required = Required.Always), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal CryptoAmount { get; set; }
 
     /// <summary>
     /// Exchange rate
     /// </summary>
-    [JsonProperty("rate")]
+    [JsonProperty("rate", Required = Required.Always), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal Rate { get; set; }
 
     /// <summary>
@@ -165,12 +165,16 @@ public record GateOtcFiatOrderDetail
     /// <summary>
     /// Status
     /// </summary>
-    [JsonProperty("status")]
+    [JsonProperty("status", Required = Required.Always)]
     public string Status { get; set; }
 
     /// <summary>
     /// Created time
     /// </summary>
-    [JsonProperty("create_time")]
+    [JsonProperty("create_time", Required = Required.Always)]
     public DateTime CreateTime { get; set; }
+
+    /// <summary>Case-sensitive merchant reference. Use a unique ID for each new order in the same category.</summary>
+    [JsonProperty("merchant_order_id", NullValueHandling = NullValueHandling.Ignore)]
+    public string MerchantOrderId { get; set; }
 }

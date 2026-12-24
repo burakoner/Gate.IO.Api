@@ -72,4 +72,8 @@ public record GateOtcFiatOrderRequest
     [JsonProperty("receive_type", NullValueHandling = NullValueHandling.Ignore)]
     [JsonConverter(typeof(GateOtcFiatInstructionConverter))]
     public GateOtcReceiveType? ReceiveType { get; set; }
+
+    /// <summary>Case-sensitive merchant reference. Use a unique ID for each new order in the same category.</summary>
+    [JsonProperty("merchant_order_id", NullValueHandling = NullValueHandling.Ignore)]
+    public string MerchantOrderId { get; set; }
 }

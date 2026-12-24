@@ -14,7 +14,7 @@ public class FuturesRestCoverageTests
 {
     // Inventory of the current reference on 2026-10-02, not merely v4.106.126's changelog:
     // https://www.gate.com/docs/developers/apiv4/en/futures/
-    // GET candlesticks has trading, mark and index variants: 73 cases, 71 operations, 64 paths.
+    // GET candlesticks has trading, mark and index variants: 74 cases, 72 operations, 65 paths.
     private record Wire(string Key, string Method, string Path, bool Signed, string Response, Func<GateFuturesRestApiSettleClient, Task<bool>> Call);
     private static string F(string name) => JsonFixture.Read($"Docs/Futures/{name}.success.json");
     private static async Task<bool> Ok<T>(Task<RestCallResult<T>> call)
@@ -30,6 +30,7 @@ public class FuturesRestCoverageTests
         new("contracts-all", "GET", "contracts_all", false, F("contracts"), a => Ok(a.GetAllContractsAsync())),
         new("contract", "GET", "contracts/BTC_USDT", false, F("contract"), a => Ok(a.GetContractAsync("BTC_USDT"))),
         new("adl-risk", "GET", "adl_risk_states", false, F("adl_risk_states"), a => Ok(a.GetAdlRiskStatesAsync())),
+        new("rpi-book", "GET", "rpi_order_book", false, F("order_book"), a => Ok(a.GetRpiOrderBookAsync("BTC_USDT"))),
         new("book", "GET", "order_book", false, F("order_book"), a => Ok(a.GetOrderBookAsync("BTC_USDT"))),
         new("trades", "GET", "trades", false, F("trades"), a => Ok(a.GetTradesAsync("BTC_USDT"))),
         new("candles", "GET", "candlesticks", false, F("candlesticks"), a => Ok(a.GetCandlesticksAsync("BTC_USDT", GateFuturesCandlestickInterval.OneMinute))),
@@ -81,13 +82,13 @@ public class FuturesRestCoverageTests
         new("batch-amend", "POST", "batch_amend_orders", true, "[{\"id\":117,\"succeeded\":true}]", a => Ok(a.AmendOrdersAsync(new[] { new GateFuturesOrderAmendRequest { OrderId = 117, Price = 100.25m } }))),
         new("risk-table", "GET", "risk_limit_table", false, "[]", a => Ok(a.GetRiskLimitTableAsync("TABLE_ID"))),
         new("bbo", "POST", "bbo_orders", true, F("order"), a => Ok(a.PlaceBboOrderAsync(new GateFuturesBboOrderRequest { Contract = "BTC_USDT", Size = -2, Direction = GateFuturesBboDirection.Buy, Level = 20 }))),
-        new("trail-create", "POST", "autoorder/v1/trail/create", true, "{\"code\":0,\"data\":{\"id\":\"117\"},\"message\":\"ok\"}", a => Ok(a.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USDT", Amount = 1.25m }))),
-        new("trail-stop", "POST", "autoorder/v1/trail/stop", true, "{\"id\":\"117\"}", a => Ok(a.CancelTrailOrderAsync(117))),
-        new("trail-stop-all", "POST", "autoorder/v1/trail/stop_all", true, "{\"orders\":[]}", a => Ok(a.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest()))),
-        new("trail-list", "GET", "autoorder/v1/trail/list", true, "{\"orders\":[]}", a => Ok(a.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()))),
+        new("trail-create", "POST", "autoorder/v1/trail/create", true, "{\"code\":0,\"data\":{\"id\":\"117\"},\"message\":\"ok\"}", a => Ok(a.PlaceTrailOrderAsync(new GateFuturesTrailOrderRequest { Contract = "BTC_USDT", Amount = 1.25m, PriceType = GateFuturesTrailPriceType.Mark }))),
+        new("trail-stop", "POST", "autoorder/v1/trail/stop", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.CancelTrailOrderAsync(117))),
+        new("trail-stop-all", "POST", "autoorder/v1/trail/stop_all", true, "{\"code\":0,\"data\":{\"orders\":[]}}", a => Ok(a.CancelTrailOrdersAsync(new GateFuturesTrailOrdersCancelRequest()))),
+        new("trail-list", "GET", "autoorder/v1/trail/list", true, "{\"code\":0,\"data\":{\"orders\":[]}}", a => Ok(a.GetTrailOrdersAsync(new GateFuturesTrailOrderQueryRequest()))),
         new("trail-detail", "GET", "autoorder/v1/trail/detail", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.GetTrailOrderAsync(117))),
-        new("trail-update", "POST", "autoorder/v1/trail/update", true, "{\"order\":{\"id\":\"117\"}}", a => Ok(a.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117, IsGreaterThanOrEqual = false }))),
-        new("trail-changes", "GET", "autoorder/v1/trail/change_log", true, "{\"change_log\":[]}", a => Ok(a.GetTrailOrderChangeLogAsync(new GateFuturesTrailOrderChangeLogQueryRequest { OrderId = 117 }))),
+        new("trail-update", "POST", "autoorder/v1/trail/update", true, "{\"code\":0,\"data\":{\"order\":{\"id\":\"117\"}}}", a => Ok(a.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117, IsGreaterThanOrEqual = false }))),
+        new("trail-changes", "GET", "autoorder/v1/trail/change_log", true, "{\"code\":0,\"data\":{\"change_log\":[]}}", a => Ok(a.GetTrailOrderChangeLogAsync(new GateFuturesTrailOrderChangeLogQueryRequest { OrderId = 117 }))),
         new("chase-create", "POST", "autoorder/v1/chase/create", true, F("chase_order_id"), a => Ok(a.PlaceChaseOrderAsync(new GateFuturesChaseOrderRequest { Contract = "btc_usdt", Amount = "-1.25", PriceLimit = "0" }))),
         new("chase-stop", "POST", "autoorder/v1/chase/stop", true, F("chase_order"), a => Ok(a.CancelChaseOrderAsync("117"))),
         new("chase-stop-all", "POST", "autoorder/v1/chase/stop_all", true, F("chase_orders"), a => Ok(a.CancelChaseOrdersAsync(new GateFuturesChaseOrdersCancelRequest()))),
@@ -98,20 +99,20 @@ public class FuturesRestCoverageTests
         new("price-cancel-all", "DELETE", "price_orders", true, F("price_orders"), a => Ok(a.CancelPriceTriggeredOrdersAsync())),
         new("price-get", "GET", "price_orders/117", true, F("price_order"), a => Ok(a.GetPriceTriggeredOrderAsync(117))),
         new("price-cancel", "DELETE", "price_orders/117", true, F("price_order"), a => Ok(a.CancelPriceTriggeredOrderAsync(117))),
-        new("price-amend", "PUT", "price_orders/amend", true, F("price_order_id"), a => Ok(a.AmendPriceTriggeredOrderAsync(new GateFuturesPriceTriggeredOrderUpdateRequest { OrderId = 117, Price = "100.5" }))),
+        new("price-amend", "PUT", "price_orders/amend/117", true, F("price_order_id"), a => Ok(a.AmendPriceTriggeredOrderAsync(new GateFuturesPriceTriggeredOrderUpdateRequest { OrderId = 117, Price = "100.5" }))),
     ];
 
     public static IEnumerable<object[]> RouteCases()
         => from entry in Cases from settle in new[] { GateFuturesSettlement.BTC, GateFuturesSettlement.USDT, GateFuturesSettlement.USD1 } select new object[] { entry.Key, settle };
 
     [Fact]
-    public void Inventory_has_all_71_documented_operations_on_64_paths_and_two_extra_candle_variants()
+    public void Inventory_has_all_72_documented_operations_on_65_paths_and_two_extra_candle_variants()
     {
-        Assert.Equal(73, Cases.Length);
-        Assert.Equal(71, Cases.Select(x => (x.Method, x.Path)).Distinct().Count());
-        Assert.Equal(64, Cases.Select(x => x.Path).Distinct().Count());
+        Assert.Equal(74, Cases.Length);
+        Assert.Equal(72, Cases.Select(x => (x.Method, x.Path)).Distinct().Count());
+        Assert.Equal(65, Cases.Select(x => x.Path).Distinct().Count());
         var operations = Cases.DistinctBy(x => (x.Method, x.Path)).ToArray();
-        Assert.Equal(17, operations.Count(x => !x.Signed));
+        Assert.Equal(18, operations.Count(x => !x.Signed));
         Assert.Equal(54, operations.Count(x => x.Signed));
     }
 

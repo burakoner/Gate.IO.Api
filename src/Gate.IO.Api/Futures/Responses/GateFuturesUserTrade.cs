@@ -26,6 +26,10 @@ public record GateFuturesUserTrade
     [JsonConverter(typeof(DateTimeConverter))]
     public DateTime CreateTime { get; set; }
 
+    /// <summary>Exact Unix microseconds when returned. Never derived from lower precision timestamps.</summary>
+    [JsonProperty("create_time_us"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
+    public long? CreateTimeMicroseconds { get; set; }
+
     /// <summary>
     /// Futures contract
     /// </summary>

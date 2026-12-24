@@ -28,4 +28,8 @@ public record GateFuturesOrderCancel
     /// </summary>
     [JsonProperty("message")]
     public string Message { get; set; }
+
+    /// <summary>Contract on successful cancellation. May be empty or absent on failure.</summary>
+    [JsonProperty("contract")]
+    public string Contract { get; set; }
 }

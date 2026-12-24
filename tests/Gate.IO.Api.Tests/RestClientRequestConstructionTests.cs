@@ -75,35 +75,18 @@ public class RestClientRequestConstructionTests
     }
 
     [Fact]
-    public async Task Signed_alpha_post_request_serializes_request_object_body()
+    public async Task Removed_alpha_operations_keep_both_overloads_but_never_send_requests()
     {
-        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(JsonFixture.Read("Docs/Alpha/orders.create.success.json")));
-        var client = CreateClient(handler);
+        var handler = new RecordingHttpMessageHandler(_ => throw new InvalidOperationException());
+        using var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
-
-        var result = await client.Alpha.PlaceOrderAsync(new GateAlphaOrderRequest
-        {
-            Currency = "memeboxquq",
-            Side = GateAlphaOrderSide.Sell,
-            Amount = 12.34m,
-            GasMode = GateAlphaGasMode.Custom,
-            Slippage = 5.5m,
-            QuoteId = "quote-123",
-        });
-
-        Assert.True(result.Success, result.Error?.ToString());
-        var request = Assert.Single(handler.Requests);
-        Assert.Equal(HttpMethod.Post, request.Method);
-        Assert.Equal("/api/v4/alpha/orders", request.RequestUri.AbsolutePath);
-
-        var body = JObject.Parse(request.Content);
-        Assert.Equal("memeboxquq", body["currency"]!.ToString());
-        Assert.Equal("sell", body["side"]!.ToString());
-        Assert.Equal("12.34", body["amount"]!.ToString());
-        Assert.Equal("custom", body["gas_mode"]!.ToString());
-        Assert.Equal("5.5", body["slippage"]!.ToString());
-        Assert.Equal("quote-123", body["quote_id"]!.ToString());
-        AssertSignedHeaders(request);
+#pragma warning disable CS0618 // Verify source compatibility for the removed Gate endpoints.
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.Alpha.GetQuoteAsync(new GateAlphaQuoteRequest()));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.Alpha.GetQuoteAsync("ABC", GateAlphaOrderSide.Sell, 1m, GateAlphaGasMode.Custom));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.Alpha.PlaceOrderAsync(new GateAlphaOrderRequest()));
+        await Assert.ThrowsAsync<NotSupportedException>(() => client.Alpha.PlaceOrderAsync("ABC", GateAlphaOrderSide.Sell, 1m, GateAlphaGasMode.Custom, "quote"));
+#pragma warning restore CS0618
+        Assert.Empty(handler.Requests);
     }
 
     [Fact]

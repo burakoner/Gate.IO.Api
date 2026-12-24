@@ -8,7 +8,7 @@ public record GateTradFiPosition
     /// <summary>
     /// Gets or sets the Position ID.
     /// </summary>
-    [JsonProperty("position_id")]
+    [JsonProperty("position_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long PositionId { get; set; }
 
     /// <summary>

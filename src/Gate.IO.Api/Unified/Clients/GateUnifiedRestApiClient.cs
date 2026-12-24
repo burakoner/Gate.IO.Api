@@ -387,7 +387,7 @@ public class GateUnifiedRestApiClient
     }
 
     /// <summary>
-    /// Get estimated lending rates
+    /// Get estimated lending rates. An unavailable currency has a null rate, not a zero rate.
     /// <para><a href="https://www.gate.io/docs/developers/apiv4/#get-unified-estimate-rate" /></para>
     /// </summary>
     /// <param name="currencies">Up to 10 assets, for example `ETH`</param>
@@ -396,9 +396,10 @@ public class GateUnifiedRestApiClient
     public Task<RestCallResult<Dictionary<string, decimal?>>> GetEstimatedLendingRatesAsync(IEnumerable<string> currencies, CancellationToken ct = default)
     {
         var parameters = new ParameterCollection();
-        parameters.Add("currencies", string.Join(",", currencies));
+        parameters.Add("currencies", ExchangeHelpers.RateCurrencies(currencies));
 
-        return _.SendRequestInternal<Dictionary<string, decimal?>>(_.GetUrl(api, v4, unified, "estimate_rate"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return _.SendRequestInternal<Dictionary<string, decimal?>>(_.GetUrl(api, v4, unified, "estimate_rate"), HttpMethod.Get, ct, true, queryParameters: parameters,
+            deserializer: GateEstimatedRateConverter.CreateSerializer());
     }
 
     /// <summary>

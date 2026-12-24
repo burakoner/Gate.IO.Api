@@ -2,6 +2,15 @@
 
 internal static class ExchangeHelpers
 {
+    internal static string RateCurrencies(IEnumerable<string> currencies)
+    {
+        if (currencies == null) throw new ArgumentNullException(nameof(currencies));
+        var items = currencies.Take(11).ToArray();
+        if (items.Length is < 1 or > 10 || items.Any(x => string.IsNullOrWhiteSpace(x) || x.Contains(",")))
+            throw new ArgumentException("Supply one to ten individual currency names", nameof(currencies));
+        return string.Join(",", items);
+    }
+
     public static void ValidateClientOrderId(string coid, bool allowEmpty)
     {
         if (allowEmpty && string.IsNullOrEmpty(coid))

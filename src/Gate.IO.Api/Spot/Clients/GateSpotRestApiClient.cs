@@ -35,6 +35,9 @@ public class GateSpotRestApiClient
         if (string.IsNullOrWhiteSpace(request.Symbol))
             throw new ArgumentException("Currency pair is required.", nameof(request.Symbol));
         ValidateTradeQuote(request.TradeQuote);
+        if (request.RpiTakerAccess == true && request.TimeInForce is not (GateSpotTimeInForce.ImmediateOrCancel or GateSpotTimeInForce.FillOrKill)
+            && !(request.Type == GateSpotOrderType.Market && request.TimeInForce == null))
+            throw new ArgumentException("RPI taker access requires effective IOC or FOK", nameof(request.TimeInForce));
         if (request.Type == GateSpotOrderType.Limit && !request.Price.HasValue)
             throw new ArgumentException("A limit order requires a price.", nameof(request.Price));
         if (request.Iceberg < 0)
@@ -43,6 +46,35 @@ public class GateSpotRestApiClient
             && request.TimeInForce != GateSpotTimeInForce.ImmediateOrCancel
             && request.TimeInForce != GateSpotTimeInForce.FillOrKill)
             throw new ArgumentException("Only IOC and FOK are supported for market orders.", nameof(request.TimeInForce));
+    }
+
+    private static string OrderIdentity(long? orderId, string clientOrderId)
+    {
+        if (orderId.HasValue == !string.IsNullOrEmpty(clientOrderId) || orderId <= 0)
+            throw new ArgumentException("Specify either a positive order ID or a custom order ID.");
+        if (orderId.HasValue) return orderId.Value.ToString(CultureInfo.InvariantCulture);
+        if (!Regex.IsMatch(clientOrderId, @"\At-[A-Za-z0-9_.-]{0,28}\z"))
+            throw new ArgumentException("Invalid custom order ID", nameof(clientOrderId));
+        return clientOrderId;
+    }
+
+    private static void ValidateOrderQuery(string symbol, GateSpotOrderQueryStatus status, GateSpotOrderSide? side, long? from, long? to, int? page, int? limit)
+    {
+        if (page <= 0 || limit <= 0 || from > to) throw new ArgumentException("Invalid paging or time range");
+        if (status == GateSpotOrderQueryStatus.Open)
+        {
+            if (string.IsNullOrWhiteSpace(symbol) || side.HasValue || from.HasValue || to.HasValue || limit > 100)
+                throw new ArgumentException("Open orders require a pair, no side or time filters, and a limit of at most 100.");
+        }
+        else if (status != GateSpotOrderQueryStatus.Finished) throw new ArgumentOutOfRangeException(nameof(status));
+    }
+
+    private static void ValidateAccountBook(long? from, long? to, int? page, int? limit)
+    {
+        if (page <= 0 || limit <= 0 || (long)(limit ?? 100) * ((page ?? 1) - 1L) > 100000)
+            throw new ArgumentException("Invalid account book pagination");
+        if (from > to || (decimal?)to - from > 30 * 86400)
+            throw new ArgumentException("Account book range must be ordered and at most 30 days");
     }
 
     private static void ValidateTradePagination(int? limit, int? page)
@@ -89,7 +121,9 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateSpotCurrency>> GetCurrencyAsync(string currency, CancellationToken ct = default)
     {
-        return _.SendRequestInternal<GateSpotCurrency>(_.GetUrl(api, v4, spot, "currencies".AppendPath(currency)), HttpMethod.Get, ct);
+        if (string.IsNullOrWhiteSpace(currency) || currency is "." or ".." || currency.IndexOfAny(['/', '\\', '?', '#', '%']) >= 0)
+            throw new ArgumentException("Specify one literal currency", nameof(currency));
+        return _.SendRequestInternal<GateSpotCurrency>(_.GetUrl(api, v4, spot, "currencies".AppendPath(Uri.EscapeDataString(currency))), HttpMethod.Get, ct);
     }
 
     /// <summary>
@@ -149,6 +183,19 @@ public class GateSpotRestApiClient
         };
 
         return _.SendRequestInternal<GateSpotOrderBook>(_.GetUrl(api, v4, spot, "order_book"), HttpMethod.Get, ct, false, queryParameters: parameters);
+    }
+
+    /// <summary>Public RPI depth. Omit optional filters to use the exchange defaults.</summary>
+    public Task<RestCallResult<GateSpotOrderBook>> GetRpiOrderBookAsync(string symbol, decimal? interval = null, int? limit = null, bool? withId = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("Specify a currency pair", nameof(symbol));
+        if (interval < 0) throw new ArgumentOutOfRangeException(nameof(interval));
+        if (limit <= 0) throw new ArgumentOutOfRangeException(nameof(limit));
+        var parameters = new ParameterCollection { { "currency_pair", symbol } };
+        parameters.AddOptionalString("interval", interval);
+        parameters.AddOptional("limit", limit);
+        parameters.AddOptional("with_id", withId?.ToString().ToLowerInvariant());
+        return _.SendRequestInternal<GateSpotOrderBook>(_.GetUrl(api, v4, spot, "rpi_order_book"), HttpMethod.Get, ct, false, queryParameters: parameters);
     }
 
     /// <summary>
@@ -354,6 +401,7 @@ public class GateSpotRestApiClient
             { "page", page },
             { "limit", limit },
         };
+        ValidateAccountBook(from, to, page, limit);
         parameters.AddOptional("currency", currency);
         parameters.AddOptional("type", type);
         parameters.AddOptional("code", code);
@@ -371,12 +419,16 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateSpotTransaction>>> GetTransactionHistoryAsync(GateSpotTransactionHistoryQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        var from = GateFuturesRequestTime.Seconds(request.From);
+        var to = GateFuturesRequestTime.Seconds(request.To);
+        ValidateAccountBook(from, to, request.Page, request.Limit);
         var parameters = new ParameterCollection();
         parameters.AddOptional("currency", request.Currency);
         parameters.AddOptional("type", request.Type);
         parameters.AddOptional("code", request.Code);
-        parameters.AddOptionalSeconds("from", request.From);
-        parameters.AddOptionalSeconds("to", request.To);
+        parameters.AddOptional("from", from);
+        parameters.AddOptional("to", to);
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("limit", request.Limit);
 
@@ -398,7 +450,7 @@ public class GateSpotRestApiClient
     public Task<RestCallResult<List<GateSpotBatchOrder>>> PlaceOrdersAsync(IEnumerable<GateSpotOrderRequest> requests, CancellationToken ct = default)
     {
         if (requests == null) throw new ArgumentNullException(nameof(requests));
-        var orders = requests.ToList();
+        var orders = requests.Take(41).ToList();
         if (orders.Count == 0) throw new ArgumentException("At least one order is required.", nameof(requests));
         if (orders.Select(x => x?.Account).Distinct().Count() != 1)
             throw new ArgumentException("All batch orders must use the same account type.", nameof(requests));
@@ -408,6 +460,8 @@ public class GateSpotRestApiClient
         foreach (var request in orders)
         {
             ValidateOrderRequest(request);
+            if (request.RpiTakerAccess.HasValue)
+                throw new ArgumentException("Batch orders do not support rpi_taker_access.", nameof(requests));
             ExchangeHelpers.ValidateClientOrderId(request.ClientOrderId, false);
         }
 
@@ -444,6 +498,8 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateSpotOpenOrders>>> GetOpenOrdersAsync(GateSpotOpenOrdersRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.Page <= 0 || request.Limit <= 0) throw new ArgumentException("Invalid pagination", nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("limit", request.Limit);
@@ -462,6 +518,8 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateSpotOrder>> CloseLiquidatedPositionsAsync(GateSpotCloseRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (string.IsNullOrWhiteSpace(request.Symbol)) throw new ArgumentException("Currency pair is required", nameof(request));
         ExchangeHelpers.ValidateClientOrderId(request.ClientOrderId, true);
 
         var parameters = new ParameterCollection()
@@ -564,7 +622,7 @@ public class GateSpotRestApiClient
         parameters.AddEnum("side", request.Side);
         parameters.AddString("amount", request.Amount);
         parameters.AddOptionalString("price", request.Price);
-        parameters.AddEnum("time_in_force", request.TimeInForce);
+        parameters.AddOptionalEnum("time_in_force", request.TimeInForce);
         parameters.AddOptionalString("iceberg", request.Iceberg);
         parameters.AddOptionalString("slippage", request.Slippage);
         parameters.AddOptional("auto_borrow", request.AutoBorrow);
@@ -573,6 +631,8 @@ public class GateSpotRestApiClient
         parameters.AddOptionalEnum("action_mode", request.ActionMode);
         parameters.AddOptional("stop_profit", request.StopProfit);
         parameters.AddOptional("stop_loss", request.StopLoss);
+        parameters.AddOptional("use_earn", request.UseEarn);
+        parameters.AddOptional("rpi_taker_access", request.RpiTakerAccess);
 
         return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders"), HttpMethod.Post, ct, true, bodyParameters: parameters);
     }
@@ -642,12 +702,9 @@ public class GateSpotRestApiClient
         int limit = 100,
         CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection()
-        {
-            { "currency_pair", symbol },
-            { "page", page },
-            { "limit", limit },
-        };
+        ValidateOrderQuery(symbol, status, side, from, to, page, limit);
+        var parameters = new ParameterCollection { { "page", page }, { "limit", limit } };
+        parameters.AddOptional("currency_pair", symbol);
         parameters.AddOptionalEnum("status", status);
         parameters.AddOptionalEnum("account", account);
         parameters.AddOptionalEnum("side", side);
@@ -665,13 +722,17 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateSpotOrder>>> GetOrdersAsync(GateSpotOrderQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        var from = GateFuturesRequestTime.Seconds(request.From);
+        var to = GateFuturesRequestTime.Seconds(request.To);
+        ValidateOrderQuery(request.Symbol, request.Status, request.Side, from, to, request.Page, request.Limit);
         var parameters = new ParameterCollection();
         parameters.AddOptional("currency_pair", request.Symbol);
         parameters.AddEnum("status", request.Status);
         parameters.AddOptionalEnum("account", request.Account);
         parameters.AddOptionalEnum("side", request.Side);
-        parameters.AddOptionalSeconds("from", request.From);
-        parameters.AddOptionalSeconds("to", request.To);
+        parameters.AddOptional("from", from);
+        parameters.AddOptional("to", to);
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("limit", request.Limit);
 
@@ -757,22 +818,20 @@ public class GateSpotRestApiClient
         GateSpotAccountType? account = null,
         CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection()
-        {
-            { "currency_pair", symbol },
-        };
+        var oid = OrderIdentity(orderId, clientOrderId);
+        if (!orderId.HasValue && string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("A pending order requires a pair", nameof(symbol));
+        var parameters = new ParameterCollection();
+        parameters.AddOptional("currency_pair", symbol);
         parameters.AddOptionalEnum("account", account);
 
-        var oid = _.CheckOrderId(orderId, clientOrderId);
         return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Get, ct, true, queryParameters: parameters);
     }
 
-#if NETSTANDARD2_1_OR_GREATER || NET5_0_OR_GREATER
     /// <summary>
     /// Amend an order
     /// By default, the orders of spot, portfolio and margin account are updated. If you need to modify orders of the cross-margin account, you must specify account as cross_margin. For portfolio margin account, only cross_margin account is supported.
     /// Currently, both request body and query support currency_pair and account parameter passing, but request body has higher priority
-    /// Currently, only supports modification of price or amount fields.
+    /// Use the request overload for take-profit and stop-loss amendments.
     /// Regarding rate limiting: modify order and create order sharing rate limiting rules. Regarding matching priority: Only reducing the quantity without modifying the priority of matching, altering the price or increasing the quantity will adjust the priority to the new price at the end Note: If the modified amount is less than the fill amount, the order will be cancelled.
     /// </summary>
     /// <param name="symbol">Currency pair</param>
@@ -817,7 +876,7 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<GateSpotOrder>> AmendOrderAsync(GateSpotAmendRequest request, CancellationToken ct = default)
         => AmendOrderInternalAsync(
-            request.Symbol,
+            (request ?? throw new ArgumentNullException(nameof(request))).Symbol,
             request.OrderId,
             request.ClientOrderId,
             request.Amount,
@@ -842,6 +901,12 @@ public class GateSpotRestApiClient
         GateSpotOrderTpsl stopLoss,
         CancellationToken ct)
     {
+        if (string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("Currency pair is required", nameof(symbol));
+        if (string.IsNullOrWhiteSpace(amount) && string.IsNullOrWhiteSpace(price))
+            throw new ArgumentException("Specify amount or price when amending a single order");
+        if (amendText?.Count(c => !char.IsLowSurrogate(c)) > 31)
+            throw new ArgumentException("Specify at most 31 characters of amend_text", nameof(amendText));
+        var oid = OrderIdentity(orderId, clientOrderId);
         var parameters = new ParameterCollection();
         parameters.AddOptional("currency_pair", symbol);
         parameters.AddOptionalEnum("account", account);
@@ -852,14 +917,9 @@ public class GateSpotRestApiClient
         parameters.AddOptional("stop_profit", stopProfit);
         parameters.AddOptional("stop_loss", stopLoss);
 
-        var oid = _.CheckOrderId(orderId, clientOrderId);
         var uri = _.GetUrl(api, v4, spot, "orders".AppendPath(oid));
-        if (!string.IsNullOrEmpty(symbol)) uri = uri.AddQueryParmeter("currency_pair", symbol);
-        if (account != null) uri = uri.AddQueryParmeter("account", MapConverter.GetString(account));
-
-        return _.SendRequestInternal<GateSpotOrder>(uri, HttpMethod.Patch, ct, true, bodyParameters: parameters);
+        return _.SendRequestInternal<GateSpotOrder>(uri, new HttpMethod("PATCH"), ct, true, bodyParameters: parameters);
     }
-#endif
 
     /// <summary>
     /// Cancel a single order
@@ -886,7 +946,8 @@ public class GateSpotRestApiClient
         parameters.AddOptionalEnum("account", account);
         parameters.AddOptionalEnum("action_mode", actionMode);
 
-        var oid = _.CheckOrderId(orderId, clientOrderId);
+        if (string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("Currency pair is required", nameof(symbol));
+        var oid = OrderIdentity(orderId, clientOrderId);
         return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Delete, ct, true, queryParameters: parameters);
     }
 
@@ -1047,8 +1108,21 @@ public class GateSpotRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateSpotBatchOrder>>> AmendOrdersAsync(IEnumerable<GateSpotAmendRequest> requests, CancellationToken ct = default)
     {
+        if (requests == null) throw new ArgumentNullException(nameof(requests));
+        var orders = requests.Take(6).ToList();
+        if (orders.Count is < 1 or > 5) throw new ArgumentException("Specify 1 to 5 amendments", nameof(requests));
+        foreach (var order in orders)
+        {
+            if (string.IsNullOrWhiteSpace(order?.Symbol) || order.AmendText?.Count(c => !char.IsLowSurrogate(c)) > 31)
+                throw new ArgumentException("Specify a pair and at most 31 characters of amend_text.", nameof(requests));
+            OrderIdentity(order.OrderId, order.ClientOrderId);
+            if (order.Amount != null && order.Price != null)
+                throw new ArgumentException("Specify only one of amount or price per batch item.", nameof(requests));
+            if (order.Amount == null && order.Price == null && order.StopProfit == null && order.StopLoss == null)
+                throw new ArgumentException("Specify an amendment for every order.", nameof(requests));
+        }
         var parameters = new ParameterCollection();
-        parameters.SetBody(requests);
+        parameters.SetBody(orders);
 
         return _.SendRequestInternal<List<GateSpotBatchOrder>>(_.GetUrl(api, v4, spot, "amend_batch_orders"), HttpMethod.Post, ct, true, bodyParameters: parameters);
     }

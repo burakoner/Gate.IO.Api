@@ -14,6 +14,33 @@ public record GateStockAssets
     /// <summary>Gets or sets the available balance.</summary>
     [JsonProperty("available")]
     public decimal Available { get; set; }
+    /// <summary>Non-negative outstanding loan.</summary>
+    [JsonProperty("loan_amount")]
+    public decimal? LoanAmount { get; set; }
+    /// <summary>Buying power.</summary>
+    [JsonProperty("buy_power")]
+    public decimal? BuyingPower { get; set; }
+    /// <summary>Leverage.</summary>
+    [JsonProperty("leverage")]
+    public decimal? Leverage { get; set; }
+    /// <summary>Excess liquidity.</summary>
+    [JsonProperty("leave_liquidity")]
+    public decimal? ExcessLiquidity { get; set; }
+    /// <summary>Excess liquidity ratio.</summary>
+    [JsonProperty("leave_liquidity_rate")]
+    public decimal? ExcessLiquidityRate { get; set; }
+    /// <summary>Available excess equity.</summary>
+    [JsonProperty("aee")]
+    public decimal? AvailableExcessEquity { get; set; }
+    /// <summary>Options margin.</summary>
+    [JsonProperty("options_margin")]
+    public decimal? OptionsMargin { get; set; }
+    /// <summary>Whether financing is enabled.</summary>
+    [JsonProperty("margin_enabled")]
+    public bool? MarginEnabled { get; set; }
+    /// <summary>Annual financing rate. Empty means unavailable.</summary>
+    [JsonProperty("long_borrowing_rate")]
+    public decimal? LongBorrowingRate { get; set; }
     /// <summary>Gets or sets the position market value.</summary>
     [JsonProperty("position_market_value")]
     public decimal PositionMarketValue { get; set; }

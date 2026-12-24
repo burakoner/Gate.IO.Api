@@ -828,6 +828,40 @@ public class GateP2pRestApiClient
         return SendP2pDataRequestAsync<GateP2pSendChatMessageResult>("merchant/chat/send_chat_message", HttpMethod.Post, ct, parameters);
     }
 
+    /// <summary>Request temporary S3 form credentials. No upload or chat message is sent.</summary>
+    public async Task<RestCallResult<GateP2pChatPreUpload>> PreUploadChatFileAsync(string contentType, CancellationToken ct = default)
+    {
+        if (contentType is not ("image/jpeg" or "image/jpg" or "image/png" or "image/webp" or "video/mp4"))
+            throw new ArgumentException("Unsupported P2P chat content type", nameof(contentType));
+        var parameters = new ParameterCollection { { "content_type", contentType } };
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, p2p, "merchant/chat/pre_upload_chat_file"),
+            HttpMethod.Post, ct, true, bodyParameters: parameters, deserializer: serializer);
+        if (!result.Success)
+            return result.Error is DeserializeError
+                ? result.AsError<GateP2pChatPreUpload>(new DeserializeError("Invalid P2P upload credentials", null))
+                : result.As<GateP2pChatPreUpload>(default);
+        try
+        {
+            var token = result.Data;
+            if (!string.IsNullOrEmpty(result.Raw))
+            {
+                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
+                token = serializer.Deserialize<JToken>(reader);
+            }
+            if (token is not JObject root || root["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
+                throw new JsonSerializationException();
+            if (code != 0) return result.AsError<GateP2pChatPreUpload>(new ServerError(code, "Chat pre-upload rejected"));
+            if (root["data"] is not JObject data || data["url"]?.Type != JTokenType.String || data["file_key"]?.Type != JTokenType.String
+                || string.IsNullOrWhiteSpace((string)data["file_key"]) || !Uri.TryCreate((string)data["url"], UriKind.Absolute, out var url)
+                || url.Scheme != Uri.UriSchemeHttps || data["fields"] is not JObject fields || !fields.HasValues
+                || fields.Properties().Any(x => x.Value.Type != JTokenType.String))
+                throw new JsonSerializationException();
+            return result.As(data.ToObject<GateP2pChatPreUpload>(serializer));
+        }
+        catch (JsonException) { return result.AsError<GateP2pChatPreUpload>(new DeserializeError("Invalid P2P upload credentials", null)); }
+    }
+
     /// <summary>
     /// Upload P2P chat file
     /// </summary>
@@ -835,6 +869,7 @@ public class GateP2pRestApiClient
     /// <param name="base64Content">Base64 file content</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    [Obsolete("Gate deprecated direct uploads. Use PreUploadChatFileAsync and submit the returned form separately.")]
     public Task<RestCallResult<GateP2pChatFile>> UploadChatFileAsync(string contentType, string base64Content, CancellationToken ct = default)
         => UploadChatFileAsync(new GateP2pUploadChatFileRequest { ContentType = contentType, Base64Content = base64Content }, ct);
 
@@ -844,8 +879,13 @@ public class GateP2pRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
+    [Obsolete("Gate deprecated direct uploads. Use PreUploadChatFileAsync and submit the returned form separately.")]
     public Task<RestCallResult<GateP2pChatFile>> UploadChatFileAsync(GateP2pUploadChatFileRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.ContentType is not ("image/jpeg" or "image/jpg" or "image/png" or "video/mp4"))
+            throw new ArgumentException("Unsupported legacy chat content type", nameof(request.ContentType));
+        Require(request.Base64Content, nameof(request.Base64Content));
         var parameters = new ParameterCollection
         {
             { "image_content_type", request.ContentType },

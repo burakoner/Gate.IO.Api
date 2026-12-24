@@ -65,6 +65,10 @@ public class GateFuturesRestApiSettleClient
     public Task<RestCallResult<GateFuturesOrderBook>> GetOrderBookAsync(string contract, decimal interval = 0.0m, int limit = 10, bool withId = true, CancellationToken ct = default)
         => _.GetOrderBookAsync(Settlement, contract, interval, limit, withId, ct);
 
+    /// <summary>Public RPI depth. Omit optional filters to use the exchange defaults.</summary>
+    public Task<RestCallResult<GateFuturesOrderBook>> GetRpiOrderBookAsync(string contract, decimal? interval = null, int? limit = null, bool? withId = null, CancellationToken ct = default)
+        => _.GetRpiOrderBookAsync(Settlement, contract, interval, limit, withId, ct);
+
     /// <summary>
     /// Futures trading history
     /// </summary>
@@ -100,7 +104,7 @@ public class GateFuturesRestApiSettleClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateFuturesTrade>>> GetTradesAsync(GateFuturesTradeQueryRequest request, CancellationToken ct = default)
-        => _.GetTradesAsync(Settlement, request.Contract, GateFuturesRequestTime.Seconds(request.From), GateFuturesRequestTime.Seconds(request.To), request.Limit ?? 100, request.Offset ?? 0, request.LastId, ct);
+        => _.GetTradesAsync(Settlement, request.Contract, GateFuturesRequestTime.Seconds(request.From), GateFuturesRequestTime.Seconds(request.To), request.Limit ?? 100, request.Offset ?? 0, request.LastId, ct, request.RequestMicroseconds);
 
     /// <summary>Get trading-price candlesticks (without a mark_ or index_ prefix).</summary>
     public Task<RestCallResult<List<GateFuturesCandlestick>>> GetCandlesticksAsync(string contract, GateFuturesCandlestickInterval interval, long? from = null, long? to = null, int limit = 100, CancellationToken ct = default)
@@ -825,7 +829,7 @@ public class GateFuturesRestApiSettleClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesUserTradeQueryRequest request, CancellationToken ct = default)
-        => _.GetUserTradesAsync(Settlement, request.Contract, request.OrderId, request.Limit ?? 100, request.Offset ?? 0, request.LastId, ct);
+        => _.GetUserTradesAsync(Settlement, request.Contract, request.OrderId, request.Limit ?? 100, request.Offset ?? 0, request.LastId, ct, request.RequestMicroseconds);
 
     /// <summary>
     /// List personal trading history by time range
@@ -862,7 +866,7 @@ public class GateFuturesRestApiSettleClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<List<GateFuturesUserTrade>>> GetUserTradesAsync(GateFuturesUserTradeTimeRangeQueryRequest request, CancellationToken ct = default)
-        => _.GetUserTradesAsync(Settlement, request.Contract, GateFuturesRequestTime.Seconds(request.From), GateFuturesRequestTime.Seconds(request.To), request.Role, request.Limit ?? 100, request.Offset ?? 0, ct);
+        => _.GetUserTradesAsync(Settlement, request.Contract, GateFuturesRequestTime.Seconds(request.From), GateFuturesRequestTime.Seconds(request.To), request.Role, request.Limit ?? 100, request.Offset ?? 0, ct, request.RequestMicroseconds);
 
     /// <summary>
     /// List position close history

@@ -8,7 +8,7 @@ public record GateTradFiOrder
     /// <summary>
     /// Gets or sets the Order ID.
     /// </summary>
-    [JsonProperty("order_id")]
+    [JsonProperty("order_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long OrderId { get; set; }
 
     /// <summary>

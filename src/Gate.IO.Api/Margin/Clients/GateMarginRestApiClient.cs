@@ -197,9 +197,10 @@ public class GateMarginRestApiClient
     public Task<RestCallResult<Dictionary<string, decimal>>> GetEstimatedInterestRateAsync(IEnumerable<string> currencies, CancellationToken ct = default)
     {
         var parameters = new ParameterCollection();
-        parameters.AddParameter("currencies", string.Join(",", currencies));
+        parameters.AddParameter("currencies", ExchangeHelpers.RateCurrencies(currencies));
 
-        return _.SendRequestInternal<Dictionary<string, decimal>>(_.GetUrl(api, v4, marginuni, "estimate_rate"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return _.SendRequestInternal<Dictionary<string, decimal>>(_.GetUrl(api, v4, marginuni, "estimate_rate"), HttpMethod.Get, ct, true, queryParameters: parameters,
+            deserializer: GateEstimatedRateConverter.CreateSerializer());
     }
 
     /// <summary>

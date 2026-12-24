@@ -8,14 +8,14 @@ public record GateSpotTransaction
     /// <summary>
     /// Balance change record ID
     /// </summary>
-    [JsonProperty("id")]
+    [JsonProperty("id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long Id { get; set; }
 
     /// <summary>
     /// The timestamp of the change (in milliseconds)
     /// </summary>
     [JsonProperty("time")]
-    [JsonConverter(typeof(DateTimeConverter))]
+    [JsonConverter(typeof(GateFuturesCountdownTimeConverter))]
     public DateTime Time { get; set; }
 
     /// <summary>
@@ -43,7 +43,7 @@ public record GateSpotTransaction
     public string Type { get; set; }
 
     /// <summary>
-    /// Account change code, see [Asset Record Code] (Asset Record Code)
+    /// Account change code. Stock token dividend debit = 150401, credit = 150402.
     /// </summary>
     [JsonProperty("code")]
     public string Code { get; set; }

@@ -2,7 +2,35 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Baseline and evidence
+## Current turn — 21, 24 December 2026
+
+Starting package/assembly version `4.106.144` is unchanged. The [English changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) and [Chinese changelog](https://www.gate.com/docs/developers/apiv4/zh_CN/#changelog) now reach `v4.106.199`. There are 41 published entries after 144, not 55. No separate records were found for 145, 146, 149, 151, 155, 162, 164–166, 173, 176, 181, 191 or 195. Earlier evidence gaps below remain historical gaps. The [official C# OpenAPI snapshot](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/openapi.yaml) identifies itself as 195, so it is supplemental. The current endpoint pages take precedence. Alpha POST removal is based on both changelogs; the dedicated Alpha page could not be independently accessed.
+
+This is a partial catch-up. Grouped by risk rather than release number, 30 entries have no outstanding indexed work identified in this pass. Three are partial and eight are pending. This is not a new sequential baseline or a release certification. The numbers below omit the shared `v4.106.` prefix and may repeat across modules.
+
+| Implemented scope | Entries | Endpoint evidence and decisions |
+| --- | --- | --- |
+| [Futures](https://www.gate.com/docs/developers/apiv4/en/futures/) | 147, 153, 160, 174, 177–179, 183, 187, 188, 190 | Trigger amendment path and body use the same ID, HTTP 205 is failure, trail price source and nested responses, dividends, RPI depth and orders, microseconds and batch cancellation contract. See [audit](FUTURES_REST_AUDIT.md). |
+| [Spot](https://www.gate.com/docs/developers/apiv4/en/spot/) | 154, 156, 168, 185, 188, 192 | RPI, explicit Earn redemption, order and amendment validation, TP/SL cancellation vs omission, token metadata, account book and dividend codes. |
+| [Stock](https://www.gate.com/docs/developers/apiv4/en/stock/) | 148, 159, 171, 179, 182 (trade modes only), 193 | Current modes supersede the earlier 6–8, status and finish codes retain integer accessors. Historical trading-status values remain readable. Financing, assets, ISIN, deals and balance records. |
+| [Options](https://www.gate.com/docs/developers/apiv4/en/options/) and [Earn](https://www.gate.com/docs/developers/apiv4/en/earn/) | 169–172 | Both notional limits are decimal by approval. IDs remain long. Minimum investment requires the asset type, fixed-term filters and business errors are handled. |
+| [OTC](https://www.gate.com/docs/developers/apiv4/en/otc/) | 158, 187, 189, 196, 199 (list only) | Both lists use lists, VA, idempotent merchant references, order IDs and optional creation data, stablecoin detail scaling, bank filters, review state and quota. Existing DateTime compatibility retained. |
+| [TradFi](https://www.gate.com/docs/developers/apiv4/en/cfd/), [isolated margin](https://www.gate.com/docs/developers/apiv4/en/isolated-margin/) and [Unified](https://www.gate.com/docs/developers/apiv4/en/unified/) | 161, 175 (except CrossEx), 179 | Exact IDs, signed log lookup, nested update result, close-volume checks, rate dictionaries with exact string values and unavailable Unified rates. |
+| [Flash Swap](https://www.gate.com/docs/developers/apiv4/en/flash-swap/), [P2P](https://www.gate.com/docs/developers/apiv4/en/p2p/), Alpha | 180, 184, 198 | Public pair limits, temporary chat form credentials only, deprecated upload, retired Alpha quote/order POSTs blocked before I/O. |
+
+### Remaining work in proposed order
+
+| Priority | Entries | State and next checks |
+| --- | --- | --- |
+| 1 | 152, 157, 175, 186 | CrossEx. Reconcile the repeated stock/ETF releases once, symbol tags, history, security positions, account book, modified orders, risk tiers, prices, fees and transfer filters. 175 has only open capacity left. Check transfers against 197 together. |
+| 2 | 167 | Bot. Check existing write failures, partial data and stop rules first, then recommendations, smart-position and futures-combo portfolios. Do not infer missing protection or stop instructions. |
+| 3 | 199 | OTC bank list complete. Remaining: requirements, details, supplement summary, new supplement/resubmit, JSON creation, checklist and personal/enterprise submissions. Verify agreement, idempotency, version, file reuse and error handling before writes. |
+| 4 | 150, 163, 182 | Earn stock dual and base plan type, LaunchPool/HODLer/CandyDrop, then the new Stock Options family. Stock trading modes alone do not close 182. |
+| 5 | 194, 197 | CrossEx prediction markets, including signed symbols and USDC fund transfers. Recheck both ends of the transfer flow. |
+
+Verification: Release solution build passed with zero errors and warnings (netstandard2.0, netstandard2.1, examples and tests). All 2,494 offline tests passed, excluding PublicIntegration and LiveCapture. The turn review covered signed identity consistency, missing or malformed business data, decimal amounts, saved instructions, compatibility and documentation. Added a final guard against fractional or overflowing saved trail price sources. No live account calls, publication or push. Review all changes across turns 21–24 including saved DTOs, shared response types, request signing, documentation and this plan after turn 24, before turn 26 at the latest. Recheck the latest changelog and revise priorities before continuing.
+
+## Historical baseline and evidence — October 2026
 
 - Starting sequential baseline: `v4.106.116` dated 04 August 2026, implemented on 08 August 2026. Later endpoint groups are completed out of release order below; closing `126` does not close unfinished earlier or later groups.
 - Documentation checked on 02 October 2026: English and Chinese website headers identify `v4.106.146`, but both changelogs end at `v4.106.144` dated 17 September 2026. The six checked official C#/Python/Java/Go/PHP/NodeJS SDK heads identify API version `v4.106.144`. Changes for `145` and `146` remain unverified; a header is not an endpoint change specification.
@@ -10,7 +38,7 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - The changelog identifies endpoints to inspect; it is not the complete implementation specification. Reconcile each touched endpoint with its entire current request, response, authentication, validation, and documented error contract.
 - Partial fixes do not mark an entire release complete. The package version stays at the last completed release until a separate version update is justified; no publishing or pushing is part of this work.
 
-## Work order
+## Historical work order through turn 20
 
 All abbreviated release numbers below have the prefix `v4.106.`. The table retains the historical implementation groups. The user revised the forward priority in turn 12: close skipped earlier groups before LIGHTER or newer releases. Published scopes through `144` and the adjacent margin-mode family are addressed; the closing turns 17-20 review corrected required order text, raw-string/parser handling and the isolated-margin minimum. The OTC DateTime compatibility exception remains. Known implementation work and the scheduled review are complete within this contract; eight release scopes and the announcement business-code/page-access limits remain unverified. This is not a whole-wrapper audit or verified sequential completion through `146`.
 
@@ -48,11 +76,11 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 20. Retrospectives after turns 4, 8, 12, 16 and 20 are complete. The closing review covers turns 17-20 and relevant shared OTC turn 16 consumers, code, tests, usage guidance and this plan. Its findings are fixed below, including the earlier isolated-margin nonzero/absolute-minimum gap. If development resumes, the next retrospective is due after turn 24, mandatory before turn 26; intra-turn checks do not replace it.
+- Current catch-up development turn: 21. Retrospectives after turns 4, 8, 12, 16 and 20 are complete. The closing review covers turns 17-20 and relevant shared OTC turn 16 consumers, code, tests, usage guidance and this plan. Its findings are fixed below, including the earlier isolated-margin nonzero/absolute-minimum gap. The next retrospective is due after turn 24, mandatory before turn 26; intra-turn checks do not replace it.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
-## Current turn
+## Development turn 20 record
 
 02 October 2026, turn 20: completed the bounded release-evidence checks and closing turns 17-20 retrospective, rechecking the relevant turn 16 OTC baseline. Reviewed CrossEx instruction/response inventories, shared enum and action consumers, signing, RawResponse behavior, announcements' complete five-model contract, and OTC mixed-file/key submissions, exact binary transport, logging boundaries and the retained DateTime exception. Current endpoint/request/response schemas, supplemental CrossEx errors and shared WebSocket payload schemas were the references, not changelog bullets alone. No new OTC defect was found within that reviewed scope; no global audit or new live acceptance evidence is claimed.
 

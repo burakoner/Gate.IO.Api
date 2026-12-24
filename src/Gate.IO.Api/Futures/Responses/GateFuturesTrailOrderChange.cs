@@ -8,7 +8,7 @@ public record GateFuturesTrailOrderChange
     /// <summary>
     /// Gets or sets the Updated At.
     /// </summary>
-    [JsonProperty("updated_at")]
+    [JsonProperty("updated_at"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long UpdatedAt { get; set; }
 
     /// <summary>

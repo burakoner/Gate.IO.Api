@@ -8,7 +8,7 @@ public record GateOtcStableCoinOrder
     /// <summary>
     /// Order ID
     /// </summary>
-    [JsonProperty("id")]
+    [JsonProperty("id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? Id { get; set; }
 
     /// <summary>
@@ -32,7 +32,7 @@ public record GateOtcStableCoinOrder
     /// <summary>
     /// Payment amount
     /// </summary>
-    [JsonProperty("pay_amount")]
+    [JsonProperty("pay_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? PayAmount { get; set; }
 
     /// <summary>
@@ -50,19 +50,19 @@ public record GateOtcStableCoinOrder
     /// <summary>
     /// Received amount
     /// </summary>
-    [JsonProperty("get_amount")]
+    [JsonProperty("get_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? GetAmount { get; set; }
 
     /// <summary>
     /// Exchange rate
     /// </summary>
-    [JsonProperty("rate")]
+    [JsonProperty("rate"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Rate { get; set; }
 
     /// <summary>
     /// Reciprocal of the exchange rate
     /// </summary>
-    [JsonProperty("rate_reci")]
+    [JsonProperty("rate_reci"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? RateReciprocal { get; set; }
 
     /// <summary>

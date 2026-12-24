@@ -76,4 +76,8 @@ public enum GateFuturesBalanceChangeType : byte
     /// </summary>
     [Map("pv_dnw")]
     PositionVoucherDNW = 12,
+
+    /// <summary>Dividend payout.</summary>
+    [Map("dividend")]
+    Dividend = 13,
 }

@@ -285,7 +285,7 @@ public class EarnRequestConstructionTests
         var stopped = await client.Earn.StopAutoInvestPlanAsync(142583);
         var added = await client.Earn.AddAutoInvestPositionAsync(142583, 12.345m);
         var coins = await client.Earn.GetAutoInvestCoinsAsync("USDT");
-        var minimum = await client.Earn.GetAutoInvestMinimumAmountAsync("USDT", items);
+        var minimum = await client.Earn.GetAutoInvestMinimumAmountAsync(GateEarnAutoInvestAssetType.Cryptocurrency, "USDT", items);
         var records = await client.Earn.GetAutoInvestExecutionRecordsAsync(142583, 2, 50);
         var orders = await client.Earn.GetAutoInvestOrderDetailsAsync(142583, 1770805384904919);
         var config = await client.Earn.GetAutoInvestConfigAsync();
@@ -372,6 +372,7 @@ public class EarnRequestConstructionTests
         var minimumBody = JObject.Parse(handler.Requests[5].Content);
         Assert.Equal("/api/v4/earn/autoinvest/min_invest_amount", handler.Requests[5].RequestUri.AbsolutePath);
         Assert.Equal("USDT", minimumBody["money"]!.ToString());
+        Assert.Equal(1, minimumBody["asset_type"]!.Value<int>());
         Assert.Equal("ETH", minimumBody["items"]![2]!["asset"]!.ToString());
 
         var recordsQuery = ParseQuery(handler.Requests[6].RequestUri);
@@ -431,6 +432,7 @@ public class EarnRequestConstructionTests
         }));
         await Assert.ThrowsAsync<ArgumentException>(() => client.Earn.GetAutoInvestMinimumAmountAsync(new GateEarnAutoInvestMinInvestAmountRequest
         {
+            AssetType = GateEarnAutoInvestAssetType.Cryptocurrency,
             Money = "USDT",
             Items = [],
         }));

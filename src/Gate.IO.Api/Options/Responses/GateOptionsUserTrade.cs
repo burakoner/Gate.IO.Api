@@ -8,7 +8,7 @@ public record GateOptionsUserTrade
     /// <summary>
     /// Trade ID
     /// </summary>
-    [JsonProperty("id")]
+    [JsonProperty("id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long TradeId { get; set; }
 
     /// <summary>
@@ -39,10 +39,10 @@ public record GateOptionsUserTrade
     /// <summary>
     /// Order ID related
     /// </summary>
-    [JsonProperty("order_id")]
+    [JsonProperty("order_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long OrderId { get; set; }
 
-    [JsonProperty("order")]
+    [JsonProperty("order"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     internal long StreamOrderId
     {
         get => OrderId;
@@ -52,7 +52,7 @@ public record GateOptionsUserTrade
     /// <summary>
     /// Trading size
     /// </summary>
-    [JsonProperty("size")]
+    [JsonProperty("size"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long Size { get; set; }
 
     /// <summary>

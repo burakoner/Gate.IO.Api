@@ -8,7 +8,7 @@ public record GateOptionsAccount
     /// <summary>
     /// User Id
     /// </summary>
-    [JsonProperty("user")]
+    [JsonProperty("user"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long UserId { get; set; }
 
     /// <summary>
@@ -116,6 +116,6 @@ public record GateOptionsAccount
     /// <summary>
     /// Notional value upper limit, including the nominal value of positions and outstanding orders
     /// </summary>
-    [JsonProperty("position_notional_limit")]
-    public long PositionNotionalLimit { get; set; }
+    [JsonProperty("position_notional_limit"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal PositionNotionalLimit { get; set; }
 }
