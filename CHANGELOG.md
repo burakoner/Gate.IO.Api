@@ -1,5 +1,11 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 23, Bot API)
+  - Reconciled [v4.106.167](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate Bot endpoints](https://www.gate.com/docs/developers/apiv4/en/bot/). Added smart positions, futures combos, explicit exit rules, recommendation exclusions, portfolio configuration, member positions and settlement progress.
+  - Check business errors even on HTTP 200. Failed writes can carry a real identity and recovery instructions. Never treat acceptance as execution or settlement.
+  - [Migration](README.md#bot-strategies-and-recovery): widen three portfolio counters to nullable Int64, rebuild saved creation/stop requests and specify a price basis with fixed contract Martingale stops.
+  - Release build clean. All 2,571 offline tests passed, including 46 Bot tests. No live requests, publication or package version change.
+
 - Unreleased - 24 December 2026 (development turn 22, CrossEx)
   - Addressed Gate entries 152, 157, 175, 186, 194 and 197. Added public opening capacity, signed securities positions and eleven signed prediction market and fund routes. See [migration notes](README.md#crossex-securities-capacity-and-prediction-markets) and [remaining work](EXECUTION_PLAN.md).
   - Added stock/ETF and Aster support, full symbol tags, rebase and exact history filters, position risk tiers and margin data, FX and valuation prices, transfer status, decimal-string fees and USDC prediction funding. Amendments require a positive change. Incomplete REST order snapshots and unsupported transfer routes fail explicitly.

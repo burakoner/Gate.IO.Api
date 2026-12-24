@@ -89,6 +89,7 @@ Authenticated private endpoints are covered by contract tests and request constr
 
 The [execution plan](EXECUTION_PLAN.md) tracks the partial update from package 4.106.144 to the [Gate changelog](https://www.gate.com/docs/developers/apiv4/en/#changelog) dated 24 December. Do not assume full 4.106.199 coverage.
 
+- **Bot:** [Strategy changes and recovery](#bot-strategies-and-recovery) cover saved request migration, wider counters, mandatory fixed-stop price basis and reconciliation of uncertain writes.
 - **CrossEx:** [Securities, capacity and prediction markets](#crossex-securities-capacity-and-prediction-markets) add signed prediction rules, new transfer restrictions and stricter REST snapshots. Check the migration notes before replaying saved requests.
 - **Options:** `GateOptionsAccount.PositionNotionalLimit` and `GateOptionsBalance.PositionNotionalLimit` are now `decimal`. Rebuild consumers, update integer destinations and avoid truncating fractional limits. Numeric order IDs remain `long`.
 - **Earn:** pass `GateEarnAutoInvestAssetType.Cryptocurrency` or `.Stock` explicitly to `GetAutoInvestMinimumAmountAsync` or set the DTO's `AssetType`. The obsolete overload without this choice throws `ArgumentException` locally. Fixed-term queries accept independent `Status` and `ShowStatus` filters.
@@ -202,6 +203,27 @@ using var cfdLeadApi = new GateRestApiClient(new GateRestApiClientOptions { Trad
 ```
 
 Eligible TradFi requests use the request-scoped `x-gate-trader-copy-type: cfd_copy` header; user activation and both transaction methods are excluded. It does not change shared HTTP defaults, Stock context or an existing client's context when options are later modified. These examples are not safe to run as a batch against a live financial account.
+
+## Bot strategies and recovery
+
+All twelve [Bot endpoints](https://www.gate.com/docs/developers/apiv4/en/bot/) are signed. HTTP 200 alone is not success. Check `Success` before using data; failed create/stop calls can still carry a real `Data.StrategyId`, `OperationStatus` and nullable `RecoveryRequired`. For a Bot business failure, `Error.Code` is the business code, `Error.Data` the label and `GateBotBusinessError.TraceId` the trace when available. Malformed success responses and missing or mismatched write identities fail locally. A failed request is **not** proof that no action occurred. Never retry a write blindly.
+
+```csharp
+var running = await api.Bot.GetRunningPortfoliosAsync(GateBotStrategyType.SmartPosition, page: 1, pageSize: 20);
+if (running.Success)
+{
+    foreach (var item in running.Data.Items)
+        Console.WriteLine($"{item.StrategyId}: {item.Status}");
+}
+```
+
+A successful acknowledgement is not proof of execution. Verify pending operations with portfolio detail using the original type and verified ID. Check `StopProgress.TradingFinished`, `FundsReturned` and `AccountReleased` independently. Missing facts are unknown. The wrapper never polls, retries or selects an exit. Obtain user confirmation before stopping a strategy.
+
+- **Migration:** `ArbitrageCount`, `GridCount` and `FinishedRounds` are now `long?`. Existing C# method signatures remain. Saved Newtonsoft.Json creation and stop requests now require Gate field names, the matching strategy type and exact values. Rebuild old PascalCase/numeric-enum snapshots from verified inputs, with decimals as invariant strings. Unknown instruction fields and floating JSON amounts fail instead of silently losing protection. Optional header values are sent as headers only. Strategy IDs remain opaque strings.
+- **Contract Martingale:** `InvestAmount` is the total budget, not initial margin. `MaxOrders` excludes the first entry. Send both a positive `StopLossPrice` and `StopLossPriceType` (Last, Index or Mark), or neither. Spot Martingale uses the separate per-cycle loss ratio. Persisted configuration is not proof of protection. Empty first-order size and unknown price bases remain unverified.
+- **Discovery:** use `GateBotRecommendationRequest.ExcludeRecommendationId` with a full prior identity only on refresh. A two-part refresh context still works. Maximum 10 results. Contract Martingale and Futures Combo are manual only. Investment context is not a budget filter; check unsupported filters. Previews read both JSON text and older objects as `JObject`; saving writes JSON text.
+- **Portfolio creation:** `CreateSmartPositionAsync` and `CreateFuturesComboAsync` use request DTOs with `CreateParameters`, no top-level market. Specify a positive USDT amount, 2–10 members, weights in hundredths totaling exactly one and either `Period` or `Threshold`. Smart positions require distinct assets, a product interval from 1m to 28d or a positive threshold below one (at most four decimals). Futures Combo requires buy/sell per contract, leverage 1–100 and a listed interval or a threshold of 0.01–0.50. Product eligibility and live budget checks remain server-side.
+- **Portfolios and exits:** the market can be empty. Use `Assets`/`Markets`, check `PositionsStatus`, and inspect the original `Configuration` or typed `MartingaleConfiguration` on detail results. Use `GateBotPortfolioStopRequest` for Smart Position: explicitly select Market, NoClose or Limit. Limit requires one price expression and a positive expiration in seconds. Optional slip is 0.001–0.05 with at most six decimals. Expiry does not switch to market. Other types reject custom exit instructions; Futures Combo closes the entire portfolio.
 
 ## CrossEx securities, capacity and prediction markets
 

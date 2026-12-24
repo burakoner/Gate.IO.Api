@@ -3,7 +3,7 @@ namespace Gate.IO.Api.Bot;
 /// <summary>
 /// Bot strategy creation result
 /// </summary>
-public record GateBotCreateResult
+public record GateBotCreateResult : GateBotResponse
 {
     /// <summary>
     /// Gets or sets the Strategy ID.
@@ -14,7 +14,7 @@ public record GateBotCreateResult
     /// <summary>
     /// Gets or sets the Strategy Type.
     /// </summary>
-    [JsonProperty("strategy_type"), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("strategy_type"), JsonConverter(typeof(GateBotEnumConverter<GateBotStrategyType>))]
     public GateBotStrategyType? StrategyType { get; set; }
 
     /// <summary>
@@ -34,4 +34,12 @@ public record GateBotCreateResult
     /// </summary>
     [JsonProperty("jump_url")]
     public string JumpUrl { get; set; }
+
+    /// <summary>Pending requires verification. Rejected denotes refusal before effects.</summary>
+    [JsonProperty("operation_status")]
+    public string OperationStatus { get; set; }
+
+    /// <summary>Null if Gate did not report recovery state.</summary>
+    [JsonProperty("recovery_required"), JsonConverter(typeof(GateInstructionBooleanConverter))]
+    public bool? RecoveryRequired { get; set; }
 }

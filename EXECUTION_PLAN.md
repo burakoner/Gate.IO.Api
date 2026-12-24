@@ -2,7 +2,26 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 22, 24 December 2026
+## Current turn — 23, 24 December 2026
+
+[Gate v4.106.167](https://www.gate.com/docs/developers/apiv4/en/#changelog) is addressed against the [current Bot API](https://www.gate.com/docs/developers/apiv4/en/bot/). Of 41 published entries after 144 through 199, 37 have no remaining indexed work identified, two are partial (182 and 199) and two pending (150 and 163). Package version stays at 4.106.144.
+
+- Reconciled all 12 signed routes. Business code is checked before data. Failed writes can retain verified partial facts without success or automatic retry. Required read fields and successful write identities are validated. Stop, settlement and release are independent.
+- Added both portfolio creates, weight and rebalance checks, explicit smart exit modes, discovery exclusions, JSON text previews, portfolio members, status, saved settings and stop progress. Contract Martingale requires the fixed price and its basis together. No inferred protection, sizing or exit.
+- Approved migrations: three Int64 counters, and strict Newtonsoft.Json snapshots for financial instructions. [Migration guide](README.md#bot-strategies-and-recovery). Legacy DTO call signatures retained. Eligibility, current product intervals, supported exit price expressions and live budget checks are still Gate's responsibility.
+
+Verification: Release solution build passed with zero warnings and errors. All 2,571 offline tests passed, including 46 Bot tests. Excluded PublicIntegration and LiveCapture. Checked signed payloads, exact weights and prices, malformed configuration, absent identities, stable business errors with partial recovery, strict saved instructions and documentation. No live exchange calls or publishing.
+
+Retrospective: review turns 21–24 after turn 24, mandatory before turn 26. Recheck code, tests, documentation, compatibility and priority order before continuing.
+
+### Remaining work in proposed order
+
+| Priority | Entries | State and next checks |
+| --- | --- | --- |
+| 1 | 199 | OTC bank list complete. Remaining: requirements, details, supplement summary, new supplement/resubmit, JSON creation, checklist and personal/enterprise submissions. Verify agreement, idempotency, version, file reuse and error handling before writes. |
+| 2 | 150, 163, 182 | Earn stock dual and base plan type, LaunchPool/HODLer/CandyDrop, then the new Stock Options family. Stock trading modes alone do not close 182. |
+
+## Development turn 22, 24 December 2026
 
 The [release index](https://www.gate.com/docs/developers/apiv4/en/#changelog) through `v4.106.199` has 41 published entries after 144. This turn addresses the six CrossEx entries below. Of the 41, 36 have no outstanding indexed work identified, two remain partial (182, 199) and three pending (150, 163, 167). This is **not** sequential completion through 199. Package version stays at 4.106.144.
 
@@ -13,14 +32,6 @@ The [release index](https://www.gate.com/docs/developers/apiv4/en/#changelog) th
 | 194, 197 | [Dedicated CrossEx reference](https://www.gate.com/docs/developers/crossex/en/#list-prediction-market-trading-rules): all eleven prediction/fund routes, including signed rules, order/position/trade history and fund ledger. USDC transfers between SPOT and CROSSEX_FUND in both directions. No implicit funding, mode changes, market data fetches or retries. |
 
 Review: checked signed request construction, unit selection, exact decimal parsing, saved amendments, separate REST snapshot vs WebSocket delta requirements and shared exchange enum consumers. Added 13 REST endpoints. See [usage and migration](README.md#crossex-securities-capacity-and-prediction-markets). Release solution build: zero warnings and errors. All 2,528 offline tests passed, including 636 CrossEx tests. No public integration, live capture, publication or push. Retrospective remains due after turn 24, mandatory before turn 26.
-
-### Remaining work in proposed order
-
-| Priority | Entries | State and next checks |
-| --- | --- | --- |
-| 1 | 167 | Bot. Check existing write failures, partial data and stop rules first, then recommendations, smart-position and futures-combo portfolios. Do not infer missing protection or stop instructions. |
-| 2 | 199 | OTC bank list complete. Remaining: requirements, details, supplement summary, new supplement/resubmit, JSON creation, checklist and personal/enterprise submissions. Verify agreement, idempotency, version, file reuse and error handling before writes. |
-| 3 | 150, 163, 182 | Earn stock dual and base plan type, LaunchPool/HODLer/CandyDrop, then the new Stock Options family. Stock trading modes alone do not close 182. |
 
 ## Development turn 21, 24 December 2026
 
@@ -86,7 +97,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 22. Retrospectives after turns 4, 8, 12, 16 and 20 are complete. The closing review covers turns 17-20 and relevant shared OTC turn 16 consumers, code, tests, usage guidance and this plan. Its findings are fixed below, including the earlier isolated-margin nonzero/absolute-minimum gap. The next retrospective is due after turn 24, mandatory before turn 26; intra-turn checks do not replace it.
+- Current catch-up development turn: 23. Retrospectives after turns 4, 8, 12, 16 and 20 are complete. The closing review covers turns 17-20 and relevant shared OTC turn 16 consumers, code, tests, usage guidance and this plan. Its findings are fixed below, including the earlier isolated-margin nonzero/absolute-minimum gap. The next retrospective is due after turn 24, mandatory before turn 26; intra-turn checks do not replace it.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

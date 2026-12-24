@@ -1,16 +1,21 @@
 namespace Gate.IO.Api.Bot;
 
-internal record GateBotResponse<T> where T : class
+/// <summary>Business metadata accompanying Bot data. Does not imply execution or settlement.</summary>
+public abstract record GateBotResponse
 {
-    [JsonProperty("code")]
-    public int Code { get; set; }
+    /// <summary>Gate business code, independent of the HTTP status.</summary>
+    [JsonIgnore]
+    public int? Code { get; internal set; }
 
-    [JsonProperty("message")]
-    public string Message { get; set; }
+    /// <summary>Business message, not a stable identifier.</summary>
+    [JsonIgnore]
+    public string Message { get; internal set; }
 
-    [JsonProperty("data")]
-    public T Data { get; set; }
+    /// <summary>Stable error label, if returned.</summary>
+    [JsonIgnore]
+    public string Label { get; internal set; }
 
-    [JsonProperty("trace_id")]
-    public string TraceId { get; set; }
+    /// <summary>Gate trace identifier, if returned.</summary>
+    [JsonIgnore]
+    public string TraceId { get; internal set; }
 }

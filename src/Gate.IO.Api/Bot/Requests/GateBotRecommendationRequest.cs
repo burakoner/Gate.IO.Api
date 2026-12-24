@@ -11,7 +11,7 @@ public record GateBotRecommendationRequest : GateBotRequestHeaders
     public string Market { get; set; }
 
     /// <summary>
-    /// Gets or sets the Strategy Type.
+    /// Manual contract martingale and futures combo are excluded.
     /// </summary>
     public GateBotStrategyType? StrategyType { get; set; }
 
@@ -21,7 +21,7 @@ public record GateBotRecommendationRequest : GateBotRequestHeaders
     public GateBotRecommendationDirection? Direction { get; set; }
 
     /// <summary>
-    /// Gets or sets the Invest Amount.
+    /// Context only, not an eligibility check. Inspect UnsupportedFilters.
     /// </summary>
     public decimal? InvestAmount { get; set; }
 
@@ -36,7 +36,7 @@ public record GateBotRecommendationRequest : GateBotRequestHeaders
     public string RefreshRecommendationId { get; set; }
 
     /// <summary>
-    /// Gets or sets the Limit.
+    /// Maximum results: 1 through 10, default 10.
     /// </summary>
     public int? Limit { get; set; }
 
@@ -49,4 +49,7 @@ public record GateBotRecommendationRequest : GateBotRequestHeaders
     /// Gets or sets the Backtest APR Greater Than Or Equal.
     /// </summary>
     public decimal? BacktestAprGreaterThanOrEqual { get; set; }
+
+    /// <summary>Full previous recommendation ID, only for explicit or inferred refresh.</summary>
+    public string ExcludeRecommendationId { get; set; }
 }

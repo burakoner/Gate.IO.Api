@@ -13,11 +13,11 @@ public class BotRequestConstructionTests
         var responses = new Queue<string>([
             JsonFixture.Read("Docs/Bot/recommend.success.json"),
             JsonFixture.Read("Docs/Bot/create.success.json"),
-            JsonFixture.Read("Docs/Bot/create.success.json"),
-            JsonFixture.Read("Docs/Bot/create.success.json"),
-            JsonFixture.Read("Docs/Bot/create.success.json"),
-            JsonFixture.Read("Docs/Bot/create.success.json"),
-            JsonFixture.Read("Docs/Bot/create.success.json"),
+            JsonFixture.Read("Docs/Bot/create.success.json").Replace("spot_grid", "margin_grid"),
+            JsonFixture.Read("Docs/Bot/create.success.json").Replace("spot_grid", "infinite_grid"),
+            JsonFixture.Read("Docs/Bot/create.success.json").Replace("spot_grid", "futures_grid"),
+            JsonFixture.Read("Docs/Bot/create.success.json").Replace("spot_grid", "spot_martingale"),
+            JsonFixture.Read("Docs/Bot/create.success.json").Replace("spot_grid", "contract_martingale"),
             JsonFixture.Read("Docs/Bot/running.success.json"),
             JsonFixture.Read("Docs/Bot/detail.success.json"),
             JsonFixture.Read("Docs/Bot/stop.success.json"),
@@ -135,6 +135,7 @@ public class BotRequestConstructionTests
                 Direction = GateBotContractMartingaleDirection.Sell,
                 Leverage = 3m,
                 StopLossPrice = 56000m,
+                StopLossPriceType = GateBotStopLossPriceType.Mark,
                 ProfitSharingRatio = 0.01m,
             },
         });
@@ -236,6 +237,8 @@ public class BotRequestConstructionTests
         Assert.Equal("sell", contractMartingaleBody["create_params"]!["direction"]!.ToString());
         Assert.Equal("3", contractMartingaleBody["create_params"]!["leverage"]!.ToString());
         Assert.Equal("56000", contractMartingaleBody["create_params"]!["stop_loss_price"]!.ToString());
+
+        Assert.Equal("mark", (string?)contractMartingaleBody["create_params"]!["stop_loss_price_type"]);
 
         var runningQuery = ParseQuery(handler.Requests[7].RequestUri);
         Assert.Equal("/api/v4/bot/portfolio/running", handler.Requests[7].RequestUri.AbsolutePath);

@@ -40,4 +40,11 @@ public enum GateBotStrategyType : byte
     /// </summary>
     [Map("contract_martingale")]
     ContractMartingale = 6,
+    /// <summary>Multi-asset spot rebalancing.</summary>
+    [Map("smart_position")]
+    SmartPosition = 7,
+
+    /// <summary>Manual futures portfolio.</summary>
+    [Map("futures_combo")]
+    FuturesCombo = 8,
 }
