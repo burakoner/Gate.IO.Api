@@ -124,6 +124,179 @@ public class SpotPlacementResponseTests
     }
 
     [Theory]
+    [InlineData("currency_pair", "123")]
+    [InlineData("currency_pair", "null")]
+    [InlineData("currency_pair", "\" \"")]
+    [InlineData("account", "3")]
+    [InlineData("account", "\"other\"")]
+    [InlineData("type", "\"LIMIT\"")]
+    [InlineData("type", "null")]
+    [InlineData("side", "1")]
+    [InlineData("side", "\"BUY\"")]
+    [InlineData("stp_id", "false")]
+    [InlineData("stp_id", "null")]
+    [InlineData("stp_id", "\"1\"")]
+    [InlineData("stp_id", "-1")]
+    [InlineData("stp_id", "1.7")]
+    [InlineData("stp_id", "9223372036854775808")]
+    [InlineData("time_in_force", "1")]
+    [InlineData("time_in_force", "null")]
+    [InlineData("time_in_force", "\"GTC\"")]
+    [InlineData("time_in_force", "\"gtc\\u0000\"")]
+    [InlineData("stp_act", "0")]
+    [InlineData("stp_act", "null")]
+    [InlineData("stp_act", "\"CN\"")]
+    [InlineData("stp_act", "\"unknown\"")]
+    [InlineData("action_mode", "\"full\"")]
+    [InlineData("action_mode", "3")]
+    [InlineData("action_mode", "null")]
+    [InlineData("auto_borrow", "\"true\"")]
+    [InlineData("auto_borrow", "0")]
+    [InlineData("auto_borrow", "null")]
+    [InlineData("auto_repay", "2")]
+    [InlineData("auto_repay", "\"false\"")]
+    [InlineData("auto_repay", "null")]
+    [InlineData("use_earn", "\"false\"")]
+    [InlineData("use_earn", "1")]
+    [InlineData("rpi_taker_access", "null")]
+    [InlineData("rpi_taker_access", "\"false\"")]
+    [InlineData("rpi_taker_access", "-1")]
+    [InlineData("gt_discount", "2")]
+    [InlineData("gt_discount", "null")]
+    [InlineData("gt_discount", "\"false\"")]
+    public async Task Malformed_placement_choice_never_yields_coerced_data(string field, string token)
+    {
+        foreach (var raw in new[] { false, true })
+        {
+            var prefix = "{\"id\":1,\"text\":\"t-one\",\"" + field + "\":" + token;
+            var json = prefix + "}";
+            using var client = Client(json, raw, out var handler);
+            var single = await client.Spot.PlaceOrderAsync(Order());
+            Unconfirmed(single, handler, HttpStatusCode.Created, raw, json);
+            Assert.Null(single.Data);
+
+            json = """[{"id":2,"text":"t-two","succeeded":true},""" + prefix + ",\"succeeded\":true}]";
+            using var batchClient = Client(json, raw, out var calls);
+            var batch = await batchClient.Spot.PlaceOrdersAsync([Order(), Order("t-two")]);
+            Unconfirmed(batch, calls, HttpStatusCode.OK, raw, json);
+            Assert.Null(batch.Data);
+        }
+    }
+
+    [Theory]
+    [InlineData("time_in_force", "\"ioc\"")]
+    [InlineData("stp_act", "\"cn\"")]
+    [InlineData("stp_act", "\"-\"")]
+    [InlineData("action_mode", "\"FULL\"")]
+    [InlineData("auto_borrow", "false")]
+    [InlineData("auto_repay", "true")]
+    [InlineData("use_earn", "true")]
+    [InlineData("use_earn", "null")]
+    [InlineData("rpi_taker_access", "true")]
+    [InlineData("time_in_force", "\"fok\"", true)]
+    [InlineData("stp_act", "\"co\"", true)]
+    [InlineData("action_mode", "\"RESULT\"", true)]
+    [InlineData("auto_borrow", "true", true)]
+    [InlineData("auto_repay", "true", true)]
+    [InlineData("use_earn", "true", true)]
+    public async Task Different_placement_choice_preserves_data_only_for_reconciliation(string field, string token, bool omitted = false)
+    {
+        var order = omitted ? Order() : Order() with
+        {
+            TimeInForce = GateSpotTimeInForce.PendingOrCancelled, SelfTradeAction = GateSpotSelfTradeAction.CancelBoth,
+            ActionMode = GateSpotActionMode.Acknowledge, AutoBorrow = true, AutoRepay = false, UseEarn = false,
+        };
+        foreach (var raw in new[] { false, true })
+        {
+            var prefix = "{\"id\":1,\"text\":\"t-one\",\"" + field + "\":" + token;
+            var json = prefix + "}";
+            using var client = Client(json, raw, out var handler);
+            var single = await client.Spot.PlaceOrderAsync(order);
+            Unconfirmed(single, handler, HttpStatusCode.Created, raw, json);
+            Assert.Equal(1, single.Data.OrderId);
+            Assert.Contains("submitted terms", single.Error!.Message);
+
+            json = """[{"text":"t-two","succeeded":false,"label":"DENIED"},""" + prefix + ",\"succeeded\":true}]";
+            using var batchClient = Client(json, raw, out var calls);
+            var batch = await batchClient.Spot.PlaceOrdersAsync([order, Order("t-two")]);
+            Unconfirmed(batch, calls, HttpStatusCode.OK, raw, json);
+            Assert.Contains("submitted terms", batch.Error!.Message);
+            Assert.Equal(2, batch.Data.Count);
+            Assert.False(batch.Data[0].Succeeded);
+            Assert.True(batch.Data[1].Succeeded);
+            Assert.Equal(1, batch.Data[1].Id);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Returned_choices_match_by_reference_and_use_the_submitted_snapshot(bool raw)
+    {
+        var first = Order() with
+        {
+            TimeInForce = GateSpotTimeInForce.PendingOrCancelled, SelfTradeAction = GateSpotSelfTradeAction.CancelOldest,
+            AutoBorrow = true, AutoRepay = true, UseEarn = true, ActionMode = GateSpotActionMode.Result,
+        };
+        const string fields = """
+            "id":1,"text":"t-one","time_in_force":"poc","stp_act":"co","stp_id":9223372036854775807,
+            "auto_borrow":true,"auto_repay":true,"use_earn":true,"action_mode":"RESULT","gt_discount":false
+            """;
+        void ChangeAfterSending()
+        {
+            first.TimeInForce = GateSpotTimeInForce.FillOrKill;
+            first.AutoBorrow = first.AutoRepay = first.UseEarn = false;
+        }
+
+        var original = first with { };
+        using var client = Client("{" + fields + "}", raw, out var handler, sent: ChangeAfterSending);
+        var single = await client.Spot.PlaceOrderAsync(first);
+        Assert.True(single.Success, single.Error?.ToString());
+        Assert.Equal(long.MaxValue, single.Data.SelfTradingPreventionActionId);
+        Assert.Equal(GateSpotSelfTradeAction.CancelOldest, single.Data.SelfTradingPreventionAction);
+        Assert.Equal(GateSpotActionMode.Result, single.Data.ActionMode);
+        Assert.True(single.Data.AutoRepay);
+        Assert.True(single.Data.UseEarn);
+        Assert.Single(handler.Requests);
+
+        first = original;
+        var json = """
+            [{"id":2,"text":"t-two","succeeded":true,"time_in_force":"ioc","stp_act":"-","stp_id":0,
+              "auto_borrow":false,"auto_repay":false,"use_earn":null,"action_mode":"FULL","gt_discount":true},
+             {"succeeded":true,
+            """ + fields + "}]";
+        using var batchClient = Client(json, raw, out var calls, sent: ChangeAfterSending);
+        var batch = await batchClient.Spot.PlaceOrdersAsync([first, Order("t-two") with { Type = GateSpotOrderType.Market, Price = null }]);
+        Assert.True(batch.Success, batch.Error?.ToString());
+        Assert.Equal(0, batch.Data[0].SelfTradingPreventionActionId);
+        Assert.Equal(GateSpotTimeInForce.ImmediateOrCancel, batch.Data[0].TimeInForce);
+        Assert.Null(batch.Data[0].UseEarn);
+        Assert.Equal(long.MaxValue, batch.Data[1].SelfTradingPreventionActionId);
+        Assert.True(batch.Data[1].AutoRepay);
+        Assert.True(batch.Data[1].UseEarn);
+        Assert.Single(calls.Requests);
+    }
+
+    [Theory]
+    [InlineData("""{"id":1,"text":"t-one"}""", true)]
+    [InlineData("""{"id":1,"text":"t-one","time_in_force":"ioc","rpi_taker_access":true}""", true)]
+    [InlineData("""{"id":1,"text":"t-one","time_in_force":"gtc"}""", false)]
+    [InlineData("""{"id":1,"text":"t-one","rpi_taker_access":false}""", false)]
+    [InlineData("""{"id":1,"text":"t-one","use_earn":false}""", false)]
+    public async Task Market_placement_checks_returned_flags_but_allows_sparse_ack(string json, bool expected)
+    {
+        using var client = Client(json, false, out var handler);
+        var result = await client.Spot.PlaceOrderAsync(Order() with
+        {
+            Type = GateSpotOrderType.Market, Price = null, RpiTakerAccess = true,
+            ActionMode = GateSpotActionMode.Acknowledge, UseEarn = true,
+        });
+        Assert.Equal(expected, result.Success);
+        Assert.Equal(1, result.Data.OrderId);
+        Assert.Single(handler.Requests);
+    }
+
+    [Theory]
     [InlineData(GateSpotActionMode.Acknowledge)]
     [InlineData(GateSpotActionMode.Result)]
     [InlineData(GateSpotActionMode.Full)]

@@ -2,7 +2,21 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 36, 24 December 2026
+## Current turn — 37, 24 December 2026
+
+**NO-GO.** CR-16 closed. 14 of 16 findings addressed; CR-07 and CR-12 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201. Package version stays 4.106.144.
+
+- **CR-16 — Spot placement choices.** Checked [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders), including the batch reference to the single order structure. Reproduced success for `poc` vs `ioc`, `use_earn:false` vs true and `auto_repay:2`. Require exact choices and actual booleans before binding. Reject invalid STP group IDs (1.7 became 2, false became zero), mis-typed symbols and malformed side, type and account tokens instead of returning coerced data.
+- Match supplied choices and Gate defaults only if echoed. By user decision, reject unrequested financing opt-ins; explicit `use_earn` cannot be confirmed by null. Treat valid contradictions as unconfirmed with reconciliation data; malformed fields invalidate the whole result. Retain sparse acknowledgements, server row order and item-level rejections. No changes to requests, shared DTOs or amendment readers. [Recovery rules](README.md#spot-placement-acknowledgements).
+
+Verification: 38 of the first 40 new cases failed before the fix. All 62 new cases, 400 focused tests and 3,503 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No exchange requests, PublicIntegration, LiveCapture, publication or push.
+
+### Remaining release work
+
+- Turn 38 — **CR-07 (high):** Exact response amounts and numeric-token precision limits outside Fixed Term. Both Spot routes read `filled_total:"1,00"` as 100 and accepted amount 0.1 / price 67000 for 0.001 / 65000. By user decision, compare echoed amounts and limit prices numerically. On valid but different values fail with reconciliation data. Do not compare missing ACK fields or execution prices. Check related financial decimals.
+- Turn 39 — **CR-12:** Decide how to prevent unintended [TradFi protection removal](README.md#tradfi-cfd-migration) when TP/SL is omitted or zero. Reassess release readiness and version only after blockers are resolved.
+
+## Development turn 36, 24 December 2026
 
 **NO-GO.** CR-15 closed. 13 of 16 findings addressed. CR-16, CR-07 and CR-12 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) lists v4.106.201; package version stays 4.106.144.
 
@@ -17,12 +31,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - **36 / CR-15:** Reproduced and fixed `order_id=11` returning 22 on both private GETs. Require all supplied order and product ID filters on every row; fail the whole page on mismatch. A true empty page still passes. Reject error rows and non-exact financial strings (`"1,00"` became 100 and `"1e-60"` became zero). Read documented Unix seconds without guessing units: zero was lost and 253402300799 became 1978. Changes scoped to Fixed Term REST, not saved DTOs.
 
 Verification: 66 of the first 70 cases failed before the fix. 101 new cases, 818 focused tests and 3,441 offline tests passed. Release solution built with zero warnings/errors. Examples compiled only. No exchange requests, PublicIntegration, LiveCapture, publication or push.
-
-### Remaining release work
-
-- Turn 37 — **CR-16 (high):** Verify returned Spot execution and funding choices first. On both routes, submitted `poc` vs returned `ioc`, `use_earn:false` vs true and numeric `auto_repay:2` (read as true) each produced success. Check present flags and choices against documented type, nullable and write-only semantics and submitted values. Preserve sparse ACK, per-row results, reconciliation and no retry.
-- Turn 38 — **CR-07 (high):** Exact response amounts and numeric-token precision limits outside Fixed Term. Both Spot routes read `filled_total:"1,00"` as 100 and accepted amount 0.1 / price 67000 for 0.001 / 65000. By user decision, compare echoed amounts and limit prices numerically. On valid but different values fail with reconciliation data. Do not compare missing ACK fields or execution prices. Check related financial decimals.
-- Turn 39 — **CR-12:** Decide how to prevent unintended [TradFi protection removal](README.md#tradfi-cfd-migration) when TP/SL is omitted or zero. Reassess release readiness and version only after blockers are resolved.
 
 ## Development turn 35, 24 December 2026
 
@@ -248,7 +256,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 36. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32 and 36 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 40 or before release, whichever comes first.
+- Current catch-up development turn: 37. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28, 32 and 36 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 40 or before release, whichever comes first.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

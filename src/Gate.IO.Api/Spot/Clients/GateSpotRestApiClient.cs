@@ -489,7 +489,7 @@ public class GateSpotRestApiClient
     /// <param name="requests">Orders to submit together.</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns>Rows in server order. Success confirms correlation, not acceptance of every item.
-    /// Check each Succeeded flag. On failure, reconcile any returned rows before retrying.</returns>
+    /// Check each Succeeded flag. Conflicting choices retain rows for reconciliation; malformed choices return no rows.</returns>
     /// <exception cref="ArgumentException">Invalid batch; no request is sent.</exception>
     public Task<RestCallResult<List<GateSpotBatchOrder>>> PlaceOrdersAsync(IEnumerable<GateSpotOrderRequest> requests, CancellationToken ct = default)
     {
@@ -550,7 +550,7 @@ public class GateSpotRestApiClient
             }
 
             var response = result.As(rows.ToObject<List<GateSpotBatchOrder>>(serializer));
-            return matched ? response : GateOrderIdentity.Mismatch(response, HttpMethod.Post);
+            return matched ? response : PlacementMismatch(response);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
         {
@@ -645,7 +645,8 @@ public class GateSpotRestApiClient
     /// <param name="actionMode">Processing Mode</param>
     /// <param name="slippage">Maximum accepted slippage ratio for Spot market orders</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns>A verified acknowledgement is not proof of execution. On mismatch, reconcile the returned order before retrying.</returns>
+    /// <returns>An acknowledgement is not a fill. Conflicting choices retain the order for reconciliation;
+    /// malformed choices return no order. Verify the outcome before retrying.</returns>
     public Task<RestCallResult<GateSpotOrder>> PlaceOrderAsync(
         string symbol,
         GateSpotAccountType account,
@@ -692,7 +693,8 @@ public class GateSpotRestApiClient
     /// <param name="request">Select an account, type, side and positive amount. Limit orders require a positive price.
     /// Market orders reject price and TP/SL settings.</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns>A verified acknowledgement is not proof of execution. On mismatch, reconcile the returned order before retrying.</returns>
+    /// <returns>An acknowledgement is not a fill. Conflicting choices retain the order for reconciliation;
+    /// malformed choices return no order. Verify the outcome before retrying.</returns>
     /// <exception cref="ArgumentException">Invalid order; no request is sent.</exception>
     public Task<RestCallResult<GateSpotOrder>> PlaceOrderAsync(GateSpotOrderRequest request, CancellationToken ct = default)
     {
@@ -744,7 +746,7 @@ public class GateSpotRestApiClient
             GateOrderIdentity.PrepareTimestamps(row);
             var response = result.As(row.ToObject<GateSpotOrder>(serializer));
             var matches = string.IsNullOrEmpty(order.ClientOrderId) || order.ClientOrderId == response.Data.ClientOrderId;
-            return matches && MatchesPlacement(row, order) ? response : GateOrderIdentity.Mismatch(response, HttpMethod.Post);
+            return matches && MatchesPlacement(row, order) ? response : PlacementMismatch(response);
         }
         catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
         {
@@ -755,13 +757,34 @@ public class GateSpotRestApiClient
     private static RestCallResult<T> InvalidPlacement<T>(RestCallResult<JToken> result) where T : class
         => result.AsError<T>(new DeserializeError("Invalid Spot placement response; reconcile before retrying", null));
 
+    private static RestCallResult<T> PlacementMismatch<T>(RestCallResult<T> result) where T : class
+        => new(result.Request, result.Response, result.Data, result.Raw,
+            new DeserializeError("Spot order identity or submitted terms not confirmed; reconcile before retrying", null));
+
     private static bool ValidPlacementRow(JObject row)
         => !GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
             && !row.Properties().Any(p => p.Name.Any(char.IsControl))
             && row["text"]?.Type is null or JTokenType.String or JTokenType.Null
             && row["trade_quote"]?.Type is null or JTokenType.String or JTokenType.Null
             && row["success"] == null && row["code"] == null && row["error"] == null && row["data"] == null
+            && ValidPlacementChoices(row)
             && ValidPlacementNumber(row["amount"]) && ValidPlacementNumber(row["price"], optional: true);
+
+    // Validate before binding: MapConverter and Json.NET can turn bad tokens into real choices.
+    private static bool ValidPlacementChoices(JObject row)
+        => (row["currency_pair"] == null || row["currency_pair"] is JValue { Value: string pair } && !string.IsNullOrWhiteSpace(pair))
+            && (row["account"] == null || row["account"] is JValue { Value: "spot" or "margin" or "cross_margin" or "unified" })
+            && (row["type"] == null || row["type"] is JValue { Value: "limit" or "market" })
+            && (row["side"] == null || row["side"] is JValue { Value: "buy" or "sell" })
+            && (row["stp_id"] == null || row["stp_id"] is JValue { Value: long id } && id >= 0)
+            && (row["time_in_force"] == null || row["time_in_force"] is JValue { Value: "gtc" or "ioc" or "poc" or "fok" })
+            && (row["stp_act"] == null || row["stp_act"] is JValue { Value: "-" or "cn" or "co" or "cb" })
+            && (row["action_mode"] == null || row["action_mode"] is JValue { Value: "ACK" or "RESULT" or "FULL" })
+            && row["auto_borrow"]?.Type is null or JTokenType.Boolean
+            && row["auto_repay"]?.Type is null or JTokenType.Boolean
+            && row["use_earn"]?.Type is null or JTokenType.Boolean or JTokenType.Null
+            && row["rpi_taker_access"]?.Type is null or JTokenType.Boolean
+            && row["gt_discount"]?.Type is null or JTokenType.Boolean;
 
     // Json.NET would accept thousands separators and round over-precise strings during binding.
     private static bool ValidPlacementNumber(JToken token, bool optional = false)
@@ -778,9 +801,23 @@ public class GateSpotRestApiClient
     {
         bool Matches(string name, string value) => row[name] == null
             || row[name].Type == JTokenType.String && (string)row[name] == value;
+
+        // Missing flags are allowed. A returned null for use_earn cannot confirm an explicit choice.
+        bool MatchesFlag(string name, bool? selected) => row[name] == null
+            || (row[name].Type == JTokenType.Null ? !selected.HasValue : (bool)row[name] == (selected ?? false));
+
+        var timeInForce = order.TimeInForce ?? (order.Type == GateSpotOrderType.Market
+            ? GateSpotTimeInForce.ImmediateOrCancel : GateSpotTimeInForce.GoodTillCancelled);
         return Matches("currency_pair", order.Symbol) && Matches("side", MapConverter.GetString(order.Side))
             && Matches("type", MapConverter.GetString(order.Type)) && Matches("account", MapConverter.GetString(order.Account))
-            && (order.TradeQuote == null || Matches("trade_quote", order.TradeQuote));
+            && (order.TradeQuote == null || Matches("trade_quote", order.TradeQuote))
+            && Matches("time_in_force", MapConverter.GetString(timeInForce))
+            && (order.SelfTradeAction.HasValue
+                ? Matches("stp_act", MapConverter.GetString(order.SelfTradeAction.Value))
+                : Matches("stp_act", "-") || Matches("stp_act", "cn"))
+            && Matches("action_mode", MapConverter.GetString(order.ActionMode ?? GateSpotActionMode.Full))
+            && MatchesFlag("auto_borrow", order.AutoBorrow) && MatchesFlag("auto_repay", order.AutoRepay)
+            && MatchesFlag("use_earn", order.UseEarn) && MatchesFlag("rpi_taker_access", order.RpiTakerAccess);
     }
 
     private static bool ValidBatchRow(JObject row)

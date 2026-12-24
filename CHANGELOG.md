@@ -1,5 +1,9 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 37, CR-16)
+  - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify echoed time-in-force, STP, funding, RPI and processing choices on single and batch placements. Reject malformed choices without returning coerced data. Reconcile valid but conflicting results before retrying.
+  - Release build clean; 3,503 offline tests passed. No public signature or version changes. [Two findings remain](EXECUTION_PLAN.md#remaining-release-work): amount precision and matching, and TradFi protection.
+
 - Unreleased - 24 December 2026 (development turn 36, CR-15 and review of turns 33–36)
   - [Fixed Term](README.md#fixed-term-acknowledgements-and-recovery): all six calls require explicit Gate code zero. Subscription requires a positive order ID; an ID on failure is for reconciliation only. Early redemption requires an explicit empty data object. Never automatically retry unconfirmed writes.
   - Invalid requests fail before HTTP. Validate actual lists, required fields, order/product ID filters, exact decimal strings and Unix seconds on REST responses. No public signature or package version changes.
