@@ -469,11 +469,13 @@ public partial class GateCrossExRestApiClient
         return await SendOrderActionAsync("orders", HttpMethod.Post, parameters, ct).ConfigureAwait(false);
     }
 
-    private async Task<RestCallResult<GateCrossExOrderActionResult>> SendOrderActionAsync(string path, HttpMethod method, ParameterCollection body, CancellationToken ct)
+    private async Task<RestCallResult<GateCrossExOrderActionResult>> SendOrderActionAsync(string path, HttpMethod method, ParameterCollection body, CancellationToken ct, string reference = null)
     {
         var result = await SendCrossExActionRequestAsync<GateCrossExOrderActionResult>(path, method, null, body, ct).ConfigureAwait(false);
         if (result.Success && (result.Data == null || string.IsNullOrWhiteSpace(result.Data.OrderId)))
             return result.AsError<GateCrossExOrderActionResult>(new DeserializeError("Expected a CrossEx order acknowledgement with an order ID", null));
+        if (result.Success && reference != null && reference != result.Data.OrderId && reference != result.Data.Text)
+            return GateOrderIdentity.Mismatch(result, method);
         return result;
     }
 
@@ -485,7 +487,7 @@ public partial class GateCrossExRestApiClient
     /// <returns></returns>
     public async Task<RestCallResult<GateCrossExOrder>> GetOrderAsync(string orderId, CancellationToken ct = default)
     {
-        var result = await _.SendRequestInternal<GateCrossExOrder>(_.GetUrl(api, v4, crossex, $"orders/{OrderReference(orderId)}"), HttpMethod.Get, ct, true).ConfigureAwait(false);
+        var result = await SendCrossExActionRequestAsync<GateCrossExOrder>($"orders/{OrderReference(orderId)}", HttpMethod.Get, null, null, ct, orderId).ConfigureAwait(false);
         if (result.Success && !CompleteOrder(result.Data))
             return result.AsError<GateCrossExOrder>(new DeserializeError("Incomplete CrossEx order snapshot", null));
         return result;
@@ -528,7 +530,7 @@ public partial class GateCrossExRestApiClient
             throw new ArgumentException("Supply a positive quantity or price. Zero keeps the other value unchanged.", nameof(request));
         parameters.AddOptionalString("qty", request.Quantity == 0 ? 0m : request.Quantity);
         parameters.AddOptionalString("price", request.Price == 0 ? 0m : request.Price);
-        return SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Put, parameters, ct);
+        return SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Put, parameters, ct, orderId);
     }
 
     /// <summary>
@@ -538,7 +540,7 @@ public partial class GateCrossExRestApiClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<GateCrossExOrderActionResult>> CancelOrderAsync(string orderId, CancellationToken ct = default)
-        => SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Delete, null, ct);
+        => SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Delete, null, ct, orderId);
 
     /// <summary>
     /// Cancel multiple specified orders. Each item must provide an order ID or custom text; the order ID takes precedence when both are provided.
@@ -869,10 +871,10 @@ public partial class GateCrossExRestApiClient
     }
 
     private async Task<RestCallResult<T>> SendCrossExActionRequestAsync<T>(
-        string endpoint, HttpMethod method, ParameterCollection query, ParameterCollection body, CancellationToken ct) where T : class
+        string endpoint, HttpMethod method, ParameterCollection query, ParameterCollection body, CancellationToken ct,
+        string lookupReference = null) where T : class
     {
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, crossex, endpoint),
             method, ct, true, queryParameters: query, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)
@@ -881,14 +883,23 @@ public partial class GateCrossExRestApiClient
                 : result.As<T>(null);
         try
         {
-            var token = result.Data;
-            // RawResponse's dependency path may parse opaque strings as dates before invoking the serializer.
-            if (!string.IsNullOrEmpty(result.Raw))
+            var token = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (token == null) throw new JsonSerializationException();
+            if (typeof(T) == typeof(GateCrossExOrderActionResult) || typeof(T) == typeof(GateCrossExOrder)
+                || typeof(T) == typeof(GateCrossExPredictionOrder))
             {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-                token = serializer.Deserialize<JToken>(reader);
+                if (GateSensitiveEnvelopeConverter.HasUnexpectedNames(token)
+                    || token["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                    || (typeof(T) == typeof(GateCrossExOrder) && token["client_order_id"] != null)
+                    || (typeof(T) == typeof(GateCrossExPredictionOrder)
+                        ? !GateOrderIdentity.TryRead(token["order_id"], out long _)
+                        : token["order_id"]?.Type != JTokenType.String))
+                    throw new JsonSerializationException();
             }
-            var response = token?.ToObject<T>(serializer);
+            // Numeric text is a valid custom reference. Compare before converting prediction IDs to long.
+            if (lookupReference != null && lookupReference != (string)token["order_id"] && lookupReference != (string)token["text"])
+                return result.AsError<T>(new DeserializeError("CrossEx order reference not confirmed", null));
+            var response = token.ToObject<T>(serializer);
             if (response != null) return result.As(response);
         }
         catch (JsonException) { }

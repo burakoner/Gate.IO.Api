@@ -10,12 +10,15 @@ internal sealed class GateSensitiveEnvelopeConverter : JsonConverter
         Converters = { new GateSensitiveEnvelopeConverter() },
     });
 
-    // RawResponse can normalize dates and duplicate names before the supplied serializer runs.
     internal static JObject ReadObject(RestCallResult<JToken> result, JsonSerializer serializer)
+        => ReadToken(result, serializer) as JObject;
+
+    // RawResponse can normalize dates and duplicate names before the supplied serializer runs.
+    internal static JToken ReadToken(RestCallResult<JToken> result, JsonSerializer serializer)
     {
-        if (string.IsNullOrEmpty(result.Raw)) return result.Data as JObject;
+        if (string.IsNullOrEmpty(result.Raw)) return result.Data;
         using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
-        try { return serializer.Deserialize<JToken>(reader) as JObject; }
+        try { return serializer.Deserialize<JToken>(reader); }
         catch (JsonException) { return null; }
     }
 

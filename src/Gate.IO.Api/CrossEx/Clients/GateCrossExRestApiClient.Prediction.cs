@@ -66,17 +66,12 @@ public partial class GateCrossExRestApiClient
 
     /// <summary>Request cancellation by system or client reference. Query the order to confirm final state.</summary>
     public Task<RestCallResult<GateCrossExOrderActionResult>> CancelPredictionOrderAsync(string orderId, CancellationToken ct = default)
-        => SendOrderActionAsync($"prediction/orders/{OrderReference(orderId)}", HttpMethod.Delete, null, ct);
+        => SendOrderActionAsync($"prediction/orders/{OrderReference(orderId)}", HttpMethod.Delete, null, ct, orderId);
 
     /// <summary>Read one open or historical order by system or client reference.</summary>
     public async Task<RestCallResult<GateCrossExPredictionOrder>> GetPredictionOrderAsync(string orderId, CancellationToken ct = default)
-    {
-        var result = await _.SendRequestInternal<GateCrossExPredictionOrder>(_.GetUrl(api, v4, crossex,
-            $"prediction/orders/{OrderReference(orderId)}"), HttpMethod.Get, ct, true).ConfigureAwait(false);
-        if (result.Success && result.Data?.OrderId is not > 0)
-            return result.AsError<GateCrossExPredictionOrder>(new DeserializeError("Missing prediction order ID", null));
-        return result;
-    }
+        => await SendCrossExActionRequestAsync<GateCrossExPredictionOrder>(
+            $"prediction/orders/{OrderReference(orderId)}", HttpMethod.Get, null, null, ct, orderId).ConfigureAwait(false);
 
     private static ParameterCollection PredictionFilters(string symbol, string exchangeType)
     {

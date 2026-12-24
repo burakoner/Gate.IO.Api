@@ -124,13 +124,13 @@ public class CrossExRequestConstructionTests
             PositionSide = GateCrossExPositionSide.Long,
             Text = "t-cross-order",
         });
-        var order = await client.CrossEx.GetOrderAsync("234567");
-        var updated = await client.CrossEx.UpdateOrderAsync("234567", new GateCrossExOrderUpdateRequest
+        var order = await client.CrossEx.GetOrderAsync("2072652940337152");
+        var updated = await client.CrossEx.UpdateOrderAsync("2072652940337152", new GateCrossExOrderUpdateRequest
         {
             Quantity = 0.02m,
             Price = 60500m,
         });
-        var cancelled = await client.CrossEx.CancelOrderAsync("234567");
+        var cancelled = await client.CrossEx.CancelOrderAsync("2072652940337152");
         var quote = await client.CrossEx.GetConvertQuoteAsync(new GateCrossExConvertQuoteRequest
         {
             ExchangeType = GateCrossExExchangeType.Binance,
@@ -325,17 +325,17 @@ public class CrossExRequestConstructionTests
         Assert.Equal("true", orderBody["reduce_only"]!.ToString());
         Assert.Equal("LONG", orderBody["position_side"]!.ToString());
 
-        Assert.Equal("/api/v4/crossex/orders/234567", handler.Requests[3].RequestUri.AbsolutePath);
+        Assert.Equal("/api/v4/crossex/orders/2072652940337152", handler.Requests[3].RequestUri.AbsolutePath);
         Assert.Equal(HttpMethod.Get, handler.Requests[3].Method);
 
         var updateBody = ParseBody(handler.Requests[4]);
         Assert.Equal(HttpMethod.Put, handler.Requests[4].Method);
-        Assert.Equal("/api/v4/crossex/orders/234567", handler.Requests[4].RequestUri.AbsolutePath);
+        Assert.Equal("/api/v4/crossex/orders/2072652940337152", handler.Requests[4].RequestUri.AbsolutePath);
         Assert.Equal("0.02", updateBody["qty"]!.ToString());
         Assert.Equal("60500", updateBody["price"]!.ToString());
 
         Assert.Equal(HttpMethod.Delete, handler.Requests[5].Method);
-        Assert.Equal("/api/v4/crossex/orders/234567", handler.Requests[5].RequestUri.AbsolutePath);
+        Assert.Equal("/api/v4/crossex/orders/2072652940337152", handler.Requests[5].RequestUri.AbsolutePath);
 
         var quoteBody = ParseBody(handler.Requests[6]);
         Assert.Equal("/api/v4/crossex/convert/quote", handler.Requests[6].RequestUri.AbsolutePath);

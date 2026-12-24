@@ -824,7 +824,7 @@ public class GateSpotRestApiClient
         parameters.AddOptional("currency_pair", symbol);
         parameters.AddOptionalEnum("account", account);
 
-        return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return _.SendSingleOrderAsync<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Get, ct, orderId, clientOrderId, queryParameters: parameters);
     }
 
     /// <summary>
@@ -918,7 +918,7 @@ public class GateSpotRestApiClient
         parameters.AddOptional("stop_loss", stopLoss);
 
         var uri = _.GetUrl(api, v4, spot, "orders".AppendPath(oid));
-        return _.SendRequestInternal<GateSpotOrder>(uri, new HttpMethod("PATCH"), ct, true, bodyParameters: parameters);
+        return _.SendSingleOrderAsync<GateSpotOrder>(uri, new HttpMethod("PATCH"), ct, orderId, clientOrderId, bodyParameters: parameters);
     }
 
     /// <summary>
@@ -948,7 +948,7 @@ public class GateSpotRestApiClient
 
         if (string.IsNullOrWhiteSpace(symbol)) throw new ArgumentException("Currency pair is required", nameof(symbol));
         var oid = OrderIdentity(orderId, clientOrderId);
-        return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Delete, ct, true, queryParameters: parameters);
+        return _.SendSingleOrderAsync<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders".AppendPath(oid)), HttpMethod.Delete, ct, orderId, clientOrderId, queryParameters: parameters);
     }
 
     /// <summary>
@@ -1121,10 +1121,55 @@ public class GateSpotRestApiClient
             if (order.Amount == null && order.Price == null && order.StopProfit == null && order.StopLoss == null)
                 throw new ArgumentException("Specify an amendment for every order.", nameof(requests));
         }
+        return SendBatchAmendmentsAsync(orders, ct);
+    }
+
+    private async Task<RestCallResult<List<GateSpotBatchOrder>>> SendBatchAmendmentsAsync(
+        List<GateSpotAmendRequest> orders, CancellationToken ct)
+    {
+        var targets = orders.Select(o => (o.OrderId, o.ClientOrderId)).ToList();
         var parameters = new ParameterCollection();
         parameters.SetBody(orders);
+        var serializer = GateOrderIdentity.CreateSerializer();
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, spot, "amend_batch_orders"),
+            HttpMethod.Post, ct, true, bodyParameters: parameters, deserializer: serializer).ConfigureAwait(false);
+        RestCallResult<List<GateSpotBatchOrder>> Invalid() =>
+            result.AsError<List<GateSpotBatchOrder>>(new DeserializeError("Invalid Spot amendment response", null));
+        if (!result.Success) return result.Error is DeserializeError ? Invalid() : result.As<List<GateSpotBatchOrder>>(null);
+        try
+        {
+            if (GateSensitiveEnvelopeConverter.ReadToken(result, serializer) is not JArray rows) return Invalid();
+            foreach (var item in rows)
+            {
+                if (item is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
+                    || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                    || row["id"] != null && !GateOrderIdentity.TryRead(row["id"], out long _)
+                    || row["order_id"] != null && !GateOrderIdentity.TryRead(row["order_id"], out long _))
+                    return Invalid();
+                GateOrderIdentity.PrepareTimestamps(row);
+            }
 
-        return _.SendRequestInternal<List<GateSpotBatchOrder>>(_.GetUrl(api, v4, spot, "amend_batch_orders"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+            var batch = result.As(rows.ToObject<List<GateSpotBatchOrder>>(serializer));
+            var seen = new HashSet<long>();
+            var matched = new HashSet<int>();
+            // Response order is not a correlation key. Require a one-to-one match.
+            foreach (var row in batch.Data)
+            {
+                var id = row.OrderId > 0 ? row.OrderId : row.Id;
+                if (id <= 0 || (row.Id > 0 && row.Id != id) || !seen.Add(id))
+                    return GateOrderIdentity.Mismatch(batch, HttpMethod.Post);
+                bool Matches((long? OrderId, string ClientOrderId) target) =>
+                    target.OrderId.HasValue ? target.OrderId == id : target.ClientOrderId == row.ClientOrderId;
+                var index = targets.FindIndex(Matches);
+                if (index < 0 || targets.FindLastIndex(Matches) != index || !matched.Add(index))
+                    return GateOrderIdentity.Mismatch(batch, HttpMethod.Post);
+            }
+            return targets.Count == matched.Count ? batch : GateOrderIdentity.Mismatch(batch, HttpMethod.Post);
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
+        {
+            return Invalid();
+        }
     }
 
     /// <summary>

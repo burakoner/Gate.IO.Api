@@ -2,7 +2,24 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 30, 24 December 2026
+## Current turn — 31, 24 December 2026
+
+Pre-release review through v4.106.201: **NO-GO**. Six of twelve findings addressed; six remain. [Recovery guidance](README.md#checking-order-identity).
+
+- **CR-04 — requested vs returned order.** On the reviewed REST paths, require enough identity to verify a target even if the schema marks a field optional. Withhold mismatched reads; retain safely parsed mismatched writes alongside failure for reconciliation. No automatic retry.
+  - [Spot details](https://www.gate.com/docs/developers/apiv4/en/spot/#query-single-order-details), [amendment](https://www.gate.com/docs/developers/apiv4/en/spot/#amend-single-order) and [cancellation](https://www.gate.com/docs/developers/apiv4/en/spot/#cancel-single-order) check the selected ID or client text. [Batch amendments](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-modification-of-orders) require a one-to-one match without using row order. Check consistency of id/order_id and keep per-item Succeeded separate.
+  - [Standard Futures](https://www.gate.com/docs/developers/apiv4/en/futures/#query-single-order-details), [amend](https://www.gate.com/docs/developers/apiv4/en/futures/#amend-single-order) and [cancel](https://www.gate.com/docs/developers/apiv4/en/futures/#cancel-single-order) use the same checks. Require a numeric target to change text. Verify [trail details](https://www.gate.com/docs/developers/apiv4/en/futures/#get-trail-order-details), [updates](https://www.gate.com/docs/developers/apiv4/en/futures/#update-trail-order) and [termination](https://www.gate.com/docs/developers/apiv4/en/futures/#terminate-trail-order) against data.order. Reject dual termination targets before HTTP.
+  - CrossEx [details](https://www.gate.com/docs/developers/apiv4/en/crossex/#query-order-details), [modify](https://www.gate.com/docs/developers/apiv4/en/crossex/#modify-order), [cancel](https://www.gate.com/docs/developers/apiv4/en/crossex/#cancel-order), [prediction details](https://www.gate.com/docs/developers/crossex/en/#get-a-prediction-market-order) and [prediction cancel](https://www.gate.com/docs/developers/crossex/en/#cancel-a-prediction-market-order) accept an exact match on either order_id or text. [Stock deals](https://www.gate.com/docs/developers/apiv4/en/stock/#query-order-trade-records) require an explicit list and matching order_id on every row, not id or deal_id.
+- **CR-11 — TradFi.** Require a positive Int64 queue task ID on [submission](https://www.gate.com/docs/developers/apiv4/en/cfd/#create-order). Verify order_id on [update](https://www.gate.com/docs/developers/apiv4/en/cfd/#modify-order) and log_id on [log lookup](https://www.gate.com/docs/developers/apiv4/en/cfd/#get-order-details-by-log-id), validating a returned order_id independently. Do not infer log IDs from task IDs. [Cancellation](https://www.gate.com/docs/developers/apiv4/en/cfd/#cancel-order) has no documented identity to match.
+
+Verification: 60 new cases passed, covering both RawResponse modes, conflicting identities, business errors, reordered batches, precision and no replay. The full suite exposed nine fractional timestamp regressions; limited Double conversion to ApiSharp timestamp fields and reran successfully. Release solution built with zero warnings/errors; all 3,082 offline tests passed. Examples compiled only. No PublicIntegration, LiveCapture, live operations, package version change, publication or push.
+
+### Remaining release work
+
+- Turn 32: CR-08 ambiguous responses in raw/streamed modes, CR-09 remaining Stock list checks (balance records; recheck deals), CR-10 conflicting Stock financing and Stock Options acknowledgements. Review turns 29–32, docs and remaining scope before proceeding.
+- Turns 33–35: CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts, then CR-12 TradFi protection policy with user decision. Reassess the release against current references and rerun verification before any version or publication decision.
+
+## Development turn 30, 24 December 2026
 
 Pre-release review through v4.106.201: **NO-GO**. Four of twelve findings addressed; eight remain.
 
@@ -10,12 +27,6 @@ Pre-release review through v4.106.201: **NO-GO**. Four of twelve findings addres
 - **CR-05 — OTC identity.** Checked [fiat creation](https://www.gate.com/docs/developers/apiv4/en/otc/#create-fiat-order), [stablecoin creation](https://www.gate.com/docs/developers/apiv4/en/otc/#create-stablecoin-order), [fiat details](https://www.gate.com/docs/developers/apiv4/en/otc/#fiat-order-details) and [stablecoin details](https://www.gate.com/docs/developers/apiv4/en/otc/#stablecoin-order-details). Require exact merchant confirmation when requested, retain a safely parsed creation ID for reconciliation and withhold unverified typed details. Preserve reference-free acknowledgements, string fiat detail IDs and positive Int64 IDs including digit strings. Corrected two existing success tests that accepted unrelated or missing identities. [Recovery guidance](README.md#otc-fiat-order-creation).
 
 Verification: 58 new cases passed across both RawResponse modes, including duplicate fields, conflicting acknowledgements, business errors and no automatic replay. Release solution built with zero warnings/errors; all 3,022 offline tests passed. Examples compiled only. No PublicIntegration, LiveCapture, live operations, package version change, publication or push.
-
-### Remaining release work
-
-- Turn 31: CR-04 order identity checks (Futures, Spot, CrossEx and Stock deals) and CR-11 TradFi identities.
-- Turn 32: CR-08 ambiguous responses in raw/streamed modes, CR-09 missing Stock lists, CR-10 conflicting Stock financing and Stock Options acknowledgements. Review turns 29–32, docs and remaining scope before proceeding.
-- Turns 33–35: CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts, then CR-12 TradFi protection policy with user decision. Reassess the release against current references and rerun verification before any version or publication decision.
 
 ## Development turn 29, 24 December 2026
 
@@ -171,7 +182,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 30. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 32.
+- Current catch-up development turn: 31. Retrospectives after turns 4, 8, 12, 16, 20, 24 and 28 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 32.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

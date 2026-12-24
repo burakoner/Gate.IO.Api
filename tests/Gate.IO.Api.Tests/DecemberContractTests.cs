@@ -81,7 +81,7 @@ public class DecemberContractTests
         Assert.Empty(handler.Requests);
         Assert.Equal(9007199254740993, (await client.Spot.PlaceOrderAsync(order)).Data.OrderId);
         Assert.True((await client.Spot.PlaceOrderAsync(ioc)).Success);
-        Assert.True((await client.Spot.AmendOrderAsync(new GateSpotAmendRequest { Symbol = "BTC_USDT", OrderId = 7, Price = "11" })).Success);
+        Assert.True((await client.Spot.AmendOrderAsync(new GateSpotAmendRequest { Symbol = "BTC_USDT", OrderId = 9007199254740993, Price = "11" })).Success);
         foreach (var key in new[] { "use_earn", "rpi_taker_access" })
         {
             Assert.Null(JObject.Parse(handler.Requests[0].Content)[key]);

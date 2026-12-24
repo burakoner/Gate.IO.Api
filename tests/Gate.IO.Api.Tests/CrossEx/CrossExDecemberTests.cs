@@ -188,7 +188,7 @@ public class CrossExDecemberTests
             [(HttpMethod.Get, "fund_accounts")] = """{"user_id":9007199254740993,"assets":[{"coin":"USDC","balance":"5","available_balance":"4.123456789012345678"}]}""",
             [(HttpMethod.Post, "prediction/orders")] = Action,
             [(HttpMethod.Delete, "prediction/orders/ref")] = Action,
-            [(HttpMethod.Get, "prediction/orders/ref")] = """{"order_id":9007199254740993,"outcome":"YES","state":"OPEN"}""",
+            [(HttpMethod.Get, "prediction/orders/ref")] = """{"order_id":9007199254740993,"text":"ref","outcome":"YES","state":"OPEN"}""",
             [(HttpMethod.Get, "prediction/open_orders")] = """[{"order_id":9007199254740993,"price":"0.52"}]""",
             [(HttpMethod.Get, "prediction/positions")] = """[{"position_id":9223372036854775807,"upnl":"0.14","position_qty":"7"}]""",
             [(HttpMethod.Get, "prediction/history_orders")] = """[{"attribute":"PREDICTION_SETTLEMENT","executed_avg_price":"0.52"}]""",

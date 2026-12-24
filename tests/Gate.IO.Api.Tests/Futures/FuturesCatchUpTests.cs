@@ -294,11 +294,11 @@ public class FuturesCatchUpTests
     [Fact]
     public async Task Trail_stop_and_update_read_data_order_without_losing_order_fields()
     {
-        const string order = "{\"id\":\"9007199254740993\",\"amount\":\"-1.25\",\"position_mode\":\"dual_plus\",\"error_label\":\"BALANCE_NOT_ENOUGH\",\"status_code\":\"failed\"}";
+        const string order = "{\"id\":\"9007199254740993\",\"text\":\"apiv4\",\"amount\":\"-1.25\",\"position_mode\":\"dual_plus\",\"error_label\":\"BALANCE_NOT_ENOUGH\",\"status_code\":\"failed\"}";
         var handler = Handler("{\"code\":0,\"data\":{\"order\":" + order + "}}");
         using var client = Client(handler);
         var stop = await client.Futures.USD1.CancelTrailOrderAsync("apiv4");
-        var update = await client.Futures.USD1.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 117, IsGreaterThanOrEqual = false, PriceType = GateFuturesTrailPriceType.Unknown, PriceOffset = "" });
+        var update = await client.Futures.USD1.UpdateTrailOrderAsync(new GateFuturesTrailOrderUpdateRequest { OrderId = 9007199254740993, IsGreaterThanOrEqual = false, PriceType = GateFuturesTrailPriceType.Unknown, PriceOffset = "" });
         foreach (var result in new[] { stop, update })
         {
             Assert.True(result.Success);

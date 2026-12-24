@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 31, CR-04 and CR-11)
+  - [Order identity checks](README.md#checking-order-identity) cover Spot (including batch amendments), standard and trailing Futures, regular and prediction CrossEx, Stock executions and TradFi. Failed writes can include reconciliation data; do not retry automatically.
+  - Use a numeric target when replacing Futures client text and a single target for trail cancellation. TradFi submissions require a positive queue task ID. No public signature or version changes.
+  - Release build clean; 3,082 offline tests passed. [Six findings remain](EXECUTION_PLAN.md#remaining-release-work).
+
 - Unreleased - 24 December 2026 (development turn 30, CR-03 and CR-05)
   - [P2P chat pre-upload](https://www.gate.com/docs/developers/apiv4/en/p2p/#pre-upload-chat-file) returns only the checked HTTPS destination and opaque form values. Reject conflicting fields; keep signed payloads out of server and parsing errors.
   - [OTC order recovery](README.md#otc-fiat-order-creation): require exact merchant confirmation and verify the requested identity in both detail APIs. A failed creation can carry the returned order ID for reconciliation. Never assume it is safe to resubmit.

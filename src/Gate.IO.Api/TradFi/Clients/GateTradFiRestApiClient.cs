@@ -38,23 +38,57 @@ public class GateTradFiRestApiClient
         var result = await _.SendRequestInternal<GateTradFiResponse<T>>(_.GetUrl(api, v4, tradfi, endpoint), method, ct, signed, queryParameters, bodyParameters, headerParameters: GetHeaders(endpoint)).ConfigureAwait(false);
         if (!result.Success) return result.As<T>(default);
 
-        var envelope = result.Data;
-        if ((envelope?.Code is int code && code != 0) || !string.IsNullOrEmpty(envelope?.Label))
-        {
-            var message = envelope.Message ?? "TradFi business error";
-            var error = envelope.Code.HasValue
-                ? new ServerError(envelope.Code.Value, message, envelope.Label)
-                : new ServerError(message, envelope.Label);
-            return result.AsError<T>(error);
-        }
-
+        if (BusinessError(result.Data) is Error error) return result.AsError<T>(error);
         var data = result.Data?.Data;
-        if (data == null && (typeof(T) == typeof(GateTradFiOrderUpdateResult) || typeof(T) == typeof(GateTradFiOrderLog)))
-            return result.AsError<T>(new DeserializeError("Missing TradFi order data", null));
         if (data == null && typeof(T) == typeof(object))
             data = (T)(object)new object();
 
         return result.As(data);
+    }
+
+    private static Error BusinessError<T>(GateTradFiResponse<T> envelope) where T : class
+    {
+        if ((envelope?.Code is null or 0) && string.IsNullOrEmpty(envelope?.Label)) return null;
+        var message = envelope.Message ?? "TradFi business error";
+        return envelope.Code.HasValue
+            ? new ServerError(envelope.Code.Value, message, envelope.Label)
+            : new ServerError(message, envelope.Label);
+    }
+
+    private async Task<RestCallResult<T>> SendOrderRequestAsync<T>(
+        string endpoint, HttpMethod method, CancellationToken ct, long? expectedId = null, ParameterCollection body = null) where T : class
+    {
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, tradfi, endpoint), method, ct, true,
+            bodyParameters: body, headerParameters: GetHeaders(endpoint), deserializer: serializer).ConfigureAwait(false);
+        RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid or missing TradFi order identity", null));
+        if (!result.Success) return result.Error is DeserializeError ? Invalid() : result.As<T>(null);
+
+        try
+        {
+            var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (root == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(root)
+                || root["code"]?.Type is not (null or JTokenType.Integer or JTokenType.Null)
+                || root["label"]?.Type is not (null or JTokenType.String or JTokenType.Null))
+                return Invalid();
+
+            var envelope = root.ToObject<GateTradFiResponse<JToken>>(serializer);
+            if (BusinessError(envelope) is Error error) return result.AsError<T>(error);
+            if (envelope.Data is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)) return Invalid();
+
+            // Create returns a task ID. Only the log lookup compares log_id, never order_id.
+            var field = method == HttpMethod.Post ? "id" : method == HttpMethod.Get ? "log_id" : "order_id";
+            if (!GateOrderIdentity.TryRead(data[field], out var id)) return Invalid();
+            if (method == HttpMethod.Get && data["order_id"] != null && !GateOrderIdentity.TryRead(data["order_id"], out long _))
+                return Invalid();
+
+            var order = result.As(data.ToObject<T>(serializer));
+            return expectedId.HasValue && expectedId.Value != id ? GateOrderIdentity.Mismatch(order, method) : order;
+        }
+        catch (Exception ex) when (ex is JsonException or OverflowException or FormatException or ArgumentException)
+        {
+            return Invalid();
+        }
     }
 
     private async Task<RestCallResult<List<T>>> SendTradFiListRequestAsync<T>(
@@ -368,7 +402,7 @@ public class GateTradFiRestApiClient
 
         parameters.AddOptional("leverage", request.Leverage);
 
-        return SendTradFiDataRequestAsync<GateTradFiOrderId>("orders", HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendOrderRequestAsync<GateTradFiOrderId>("orders", HttpMethod.Post, ct, body: parameters);
     }
 
     /// <summary>
@@ -404,14 +438,16 @@ public class GateTradFiRestApiClient
         parameters.AddOptionalString("price_tp", request.TakeProfitPrice);
         parameters.AddOptionalString("price_sl", request.StopLossPrice);
 
-        return SendTradFiDataRequestAsync<GateTradFiOrderUpdateResult>("orders/{order_id}".Replace("{order_id}", orderId.ToString(CultureInfo.InvariantCulture)), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        return SendOrderRequestAsync<GateTradFiOrderUpdateResult>("orders/" + orderId.ToString(CultureInfo.InvariantCulture),
+            HttpMethod.Put, ct, orderId, parameters);
     }
 
     /// <summary>Look up order details using a log ID. Do not substitute an order ID or infer the log ID.</summary>
     public Task<RestCallResult<GateTradFiOrderLog>> GetOrderByLogIdAsync(long logId, CancellationToken ct = default)
     {
         if (logId <= 0) throw new ArgumentOutOfRangeException(nameof(logId));
-        return SendTradFiDataRequestAsync<GateTradFiOrderLog>("orders/log/" + logId.ToString(CultureInfo.InvariantCulture), HttpMethod.Get, ct, true);
+        return SendOrderRequestAsync<GateTradFiOrderLog>("orders/log/" + logId.ToString(CultureInfo.InvariantCulture),
+            HttpMethod.Get, ct, logId);
     }
 
     /// <summary>

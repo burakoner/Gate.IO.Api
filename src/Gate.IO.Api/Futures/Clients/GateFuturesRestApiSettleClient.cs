@@ -801,7 +801,7 @@ public class GateFuturesRestApiSettleClient
     /// <param name="size">New total including filled quantity. At or below filled quantity cancels; keep the original side. Close-order quantity cannot be amended. Server-side order state determines these constraints.</param>
     /// <param name="price">New order price.</param>
     /// <param name="amendText">Custom info during amending order</param>
-    /// <param name="text">New user-defined order identifier. This field is available to internal users.</param>
+    /// <param name="text">New user-defined order identifier for internal users. Changing it requires a numeric orderId.</param>
     /// <param name="actionMode">Controls how much order data is returned</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
@@ -1060,7 +1060,7 @@ public class GateFuturesRestApiSettleClient
     /// <summary>
     /// Terminate trail order
     /// </summary>
-    /// <param name="request">Request</param>
+    /// <param name="request">Supply exactly one of OrderId or ClientOrderId.</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<GateFuturesTrailOrder>> CancelTrailOrderAsync(GateFuturesTrailOrderCancelRequest request, CancellationToken ct = default)

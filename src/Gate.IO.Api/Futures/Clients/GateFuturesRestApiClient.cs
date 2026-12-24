@@ -723,7 +723,7 @@ public class GateFuturesRestApiClient
         var endpoint = "{settle}/orders/{order_id}"
             .Replace("{settle}", MapConverter.GetString(settle))
             .Replace("{order_id}", GateFuturesOrderValidation.Identity(orderId, clientOrderId));
-        return _.SendRequestInternal<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, true);
+        return _.SendSingleOrderAsync<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Get, ct, orderId, clientOrderId);
     }
 
     // Cancel a single order
@@ -736,7 +736,7 @@ public class GateFuturesRestApiClient
         var endpoint = "{settle}/orders/{order_id}"
             .Replace("{settle}", MapConverter.GetString(settle))
             .Replace("{order_id}", GateFuturesOrderValidation.Identity(orderId, clientOrderId));
-        return _.SendRequestInternal<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Delete, ct, true, queryParameters: parameters);
+        return _.SendSingleOrderAsync<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Delete, ct, orderId, clientOrderId, queryParameters: parameters);
     }
 
     // Amend an order
@@ -751,6 +751,8 @@ public class GateFuturesRestApiClient
         CancellationToken ct = default)
     {
         GateFuturesOrderValidation.Defined(actionMode, nameof(actionMode));
+        if (!orderId.HasValue && text != null && text != clientOrderId)
+            throw new ArgumentException("Changing the client reference requires a numeric order ID", nameof(orderId));
         var parameters = new ParameterCollection();
         parameters.AddOptionalString("size", size);
         parameters.AddOptionalString("price", price);
@@ -761,7 +763,7 @@ public class GateFuturesRestApiClient
         var endpoint = "{settle}/orders/{order_id}"
             .Replace("{settle}", MapConverter.GetString(settle))
             .Replace("{order_id}", GateFuturesOrderValidation.Identity(orderId, clientOrderId));
-        return _.SendRequestInternal<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        return _.SendSingleOrderAsync<GateFuturesOrder>(_.GetUrl(api, v4, futures, endpoint), HttpMethod.Put, ct, orderId, clientOrderId, bodyParameters: parameters);
     }
 
     // List personal trading history
@@ -982,6 +984,8 @@ public class GateFuturesRestApiClient
     internal Task<RestCallResult<GateFuturesTrailOrder>> CancelTrailOrderAsync(GateFuturesSettlement settle, GateFuturesTrailOrderCancelRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.OrderId.HasValue && request.ClientOrderId != null)
+            throw new ArgumentException("Specify a trail order ID or text, not both", nameof(request));
         if (request.OrderId.HasValue) GateFuturesPriceOrderValidation.OrderId(request.OrderId.Value);
         else if (string.IsNullOrWhiteSpace(request.ClientOrderId)) throw new ArgumentException("Specify an id or text", nameof(request));
         var parameters = new ParameterCollection();
@@ -1070,26 +1074,40 @@ public class GateFuturesRestApiClient
 
     private async Task<RestCallResult<T>> SendTrailAsync<T>(string endpoint, HttpMethod method, ParameterCollection parameters, string field, CancellationToken ct)
     {
-        var result = await _.SendRequestInternal<GateFuturesTrailResponse>(_.GetUrl(api, v4, futures, endpoint), method, ct, true,
+        var serializer = GateOrderIdentity.CreateSerializer();
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, futures, endpoint), method, ct, true,
             queryParameters: method == HttpMethod.Get ? parameters : null,
-            bodyParameters: method == HttpMethod.Post ? parameters : null);
-        if (!result.Success) return result.As<T>(default);
-        var code = result.Data?.Code;
-        if (code?.Type != JTokenType.Integer || !int.TryParse(code.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
-            return result.AsError<T>(new DeserializeError("Trail response requires an integer code", null));
-        if (value != 0)
-            return result.AsError<T>(new ServerError(value, result.Data.Message ?? "Trail business error"));
-
-        var token = (result.Data.Data as JObject)?[field];
-        if (token == null || token.Type == JTokenType.Null)
-            return result.AsError<T>(new DeserializeError($"Missing trail data.{field}", null));
+            bodyParameters: method == HttpMethod.Post ? parameters : null, deserializer: serializer).ConfigureAwait(false);
+        if (!result.Success) return result.Error is DeserializeError
+            ? result.AsError<T>(new DeserializeError("Invalid trail response", null)) : result.As<T>(default);
         try
         {
-            if (field == "id" && token.Type is not (JTokenType.Integer or JTokenType.String))
+            var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (root == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(root))
                 throw new JsonSerializationException();
-            var data = token.ToObject<T>();
-            if (data is long id && id <= 0 || data is GateFuturesTrailOrder order && order.OrderId <= 0
-                || data is List<GateFuturesTrailOrder> orders && orders.Any(x => x?.OrderId is not > 0)
+            var response = root.ToObject<GateFuturesTrailResponse>(serializer);
+            var code = response.Code;
+            if (code?.Type != JTokenType.Integer || !int.TryParse(code.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var value))
+                return result.AsError<T>(new DeserializeError("Trail response requires an integer code", null));
+            if (value != 0)
+                return result.AsError<T>(new ServerError(value, response.Message ?? "Trail business error"));
+
+            if (response.Data is not JObject body || GateSensitiveEnvelopeConverter.HasUnexpectedNames(body)
+                || body[field] is not JToken token || token.Type == JTokenType.Null)
+                return result.AsError<T>(new DeserializeError($"Missing trail data.{field}", null));
+            if (field == "id" && !GateOrderIdentity.TryRead(token, out long _))
+                throw new JsonSerializationException();
+            if (field == "order" && (token is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
+                || !GateOrderIdentity.TryRead(row["id"], out long _) || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)))
+                throw new JsonSerializationException();
+            var data = token.ToObject<T>(serializer);
+            if (data is GateFuturesTrailOrder order)
+            {
+                var matches = parameters.TryGetValue("id", out var requested)
+                    ? order.OrderId == (long)requested : order.ClientOrderId == (string)parameters["text"];
+                if (!matches) return GateOrderIdentity.Mismatch(result.As(data), method);
+            }
+            if (data is List<GateFuturesTrailOrder> orders && orders.Any(x => x?.OrderId is not > 0)
                 || data is List<GateFuturesTrailOrderChange> changes && changes.Any(x => x == null))
                 throw new JsonSerializationException();
             return result.As(data);

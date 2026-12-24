@@ -483,8 +483,8 @@ public class SpotRequestConstructionTests
     public async Task Signed_spot_amend_requests_preserve_update_cancel_and_unchanged_tpsl_semantics()
     {
         var handler = new RecordingHttpMessageHandler(request => request.RequestUri!.AbsolutePath.EndsWith("amend_batch_orders", StringComparison.Ordinal)
-            ? JsonResponse(JsonFixture.Read("Docs/Spot/batch_orders.success.json"))
-            : JsonResponse(JsonFixture.Read("Docs/Spot/order.success.json")));
+            ? JsonResponse("""[{"order_id":"121212","text":"t-batch-amend","succeeded":true},{"order_id":"121213","succeeded":true}]""")
+            : JsonResponse("""{"id":"121212"}"""));
         var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
 

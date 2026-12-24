@@ -181,7 +181,14 @@ public class FuturesStandardOrderTests
         var original = CultureInfo.CurrentCulture;
         try
         {
-            var handler = Handler();
+            var handler = new RecordingHttpMessageHandler(request => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(new JObject
+                {
+                    ["id"] = long.MaxValue,
+                    ["text"] = request.RequestUri.Segments.Last()
+                }.ToString(), Encoding.UTF8, "application/json")
+            });
             using var client = Client(handler);
             foreach (var tag in new[] { "t-", "t-" + new string('A', 28), "t-a.B_c-9" })
             {
@@ -202,7 +209,7 @@ public class FuturesStandardOrderTests
     [Fact]
     public async Task Explicit_creation_and_amendment_values_are_not_omitted_or_invented()
     {
-        var handler = Handler();
+        var handler = Handler("""{"id":117}""");
         using var client = Client(handler);
         var market = Order() with { Price = 0, TimeInForce = GateFuturesTimeInForce.ImmediateOrCancel, Iceberg = 0, Close = false, ReduceOnly = false, MarketOrderSlipRatio = 0 };
         var original = market with { };
@@ -243,7 +250,7 @@ public class FuturesStandardOrderTests
     [InlineData("cancel")]
     public async Task Existing_receive_window_expresses_optional_expiration(string operation)
     {
-        var handler = Handler();
+        var handler = Handler("""{"id":9007199254740993}""");
         using var client = Client(handler, TimeSpan.FromSeconds(5));
         var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         Assert.True((await Invoke(client.Futures.USD1, operation)).Success);

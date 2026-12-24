@@ -76,6 +76,9 @@ public class GateStockRestApiClient
                 if (endpoint == "orders" && list.Any(row => row["order_id"]?.Type != JTokenType.String
                     || string.IsNullOrWhiteSpace((string)row["order_id"])))
                     return Invalid();
+                if (endpoint == "orders/deals" && list.Any(row =>
+                    !GateOrderIdentity.TryRead(row["order_id"], out var id) || id != (long)queryParameters["order_id"]))
+                    return Invalid();
                 if (endpoint is "orders" or "positions") return result.As(list.ToObject<T>(serializer));
             }
             return result.As(data.ToObject<T>(serializer));
@@ -107,7 +110,7 @@ public class GateStockRestApiClient
         if (!string.IsNullOrEmpty(result.Data?.Label))
             return result.AsError<T>(new ServerError(result.Data.Message ?? result.Data.Label, result.Data.Label));
         var data = result.Data?.Data;
-        if (data == null && endpoint is "users/margin-feature" or "orders/deals" or "users/balance-records")
+        if (data == null && endpoint is "users/margin-feature" or "users/balance-records")
             return result.AsError<T>(new DeserializeError("Missing stock result data", null));
         if (data == null && typeof(T) == typeof(object))
             data = (T)(object)new object();
@@ -177,7 +180,7 @@ public class GateStockRestApiClient
         var parameters = new ParameterCollection { { "order_id", orderId } };
         parameters.AddOptional("page", page);
         parameters.AddOptional("page_size", pageSize);
-        return SendDataRequestAsync<GateStockPage<GateStockOrderDeal>>("orders/deals", HttpMethod.Get, ct, true, parameters);
+        return SendTradingRequestAsync<GateStockPage<GateStockOrderDeal>>("orders/deals", HttpMethod.Get, ct, true, parameters);
     }
 
     /// <summary>Read the authenticated user's stock account records. Detail is omitted by default.</summary>
