@@ -2,7 +2,24 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 24, 24 December 2026
+## Current turn — 25, 24 December 2026
+
+[Gate v4.106.150](https://www.gate.com/docs/developers/apiv4/en/#changelog) (9 October) is addressed against the [current Earn reference](https://www.gate.com/docs/developers/apiv4/en/earn/). The latest published entry checked is 199. Of 41 published entries after 144, 39 have no remaining indexed work identified, one is partial (182), one pending (163). Keep package version 4.106.144 until closure.
+
+- Added all eight stock dual routes. Plans and recommendations are public; order history, subscription, balance, preview, redemption and reinvestment are signed. Compared response field names against the endpoint tables. The existing crypto plan already exposed type. Preserved its C# API and numeric snapshots; checked direction, plan ID, strike precision and wire amounts.
+- [Stock dual usage and safety](README.md#earn-stock-dual-investment): caller selects put funding sources; preview does not redeem. Separate decimal-string and numeric IDs on the wire, Int64 in C#. No automatic funding choice, lookup or retry. Require an order and explicit reinvestment decision by user approval even though Gate marks both optional. Product eligibility, direction, current limits and sufficient funds must be verified before submission.
+- Reviewed raw and streamed responses, signature bytes, empty HTTP 200 vs malformed action responses, canceled or unverified placements, missing settlement fields, strict saved instructions and distinct stock/crypto filters. Release solution build clean, 2,700 offline tests passed including 75 Earn-filtered tests. No PublicIntegration, LiveCapture, live orders, publication or push.
+
+### Remaining work in proposed order
+
+| Priority | Entry | State and next checks |
+| --- | --- | --- |
+| 1 | 163 | LaunchPool, HODLer and CandyDrop. Separate eligibility, participation and claim operations. |
+| 2 | 182 | Stock trading modes addressed; Stock Options remains. Check identifiers, units and order semantics. |
+
+Recheck the index before the next batch. Retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
+
+## Development turn 24, 24 December 2026
 
 [Gate v4.106.199](https://www.gate.com/docs/developers/apiv4/en/#changelog) OTC bank work is addressed against the [endpoint contracts](https://www.gate.com/docs/developers/apiv4/en/otc/). Of 41 published entries after 144 through 199, 38 have no remaining indexed work identified, one is partial (182), two pending (150, 163). This is not full catch-up or a new release baseline. Keep the package at 4.106.144.
 
@@ -14,17 +31,7 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 
 - Rechecked the shared OTC bank list and action paths: ignore blank filters, reject malformed quota/version values and nonzero business codes on HTTP 200 (including delete/default). Preserve existing DateTime compatibility. Checked signed JSON types, exact multipart bytes, missing vs empty categories, large IDs and the old checklist call with a default cancellation token.
 - Reviewed [CrossEx prediction orders](https://www.gate.com/docs/developers/crossex/en/#list-prediction-market-trading-rules) (market buy USDC vs shares and order acknowledgements) and [Bot](https://www.gate.com/docs/developers/apiv4/en/bot/) (stop mode, partial writes and rejected operations). Reproduced ambiguous order IDs and conflicting Bot codes reported as success in both raw modes. Shared the strict OTC envelope reader on these paths. All four regression cases now fail closed without replay. Saved bank consent cannot be overridden by a duplicate spelling.
-- Release build: zero warnings/errors. All 2,643 offline tests passed, including 455 OTC tests. No PublicIntegration, LiveCapture, live accounts or publication. Exchange eligibility, document ownership, review and execution remain server-side. Updated migration guidance and reprioritized the remaining groups below.
-
-### Remaining work in proposed order
-
-| Priority | Entry | State and next checks |
-| --- | --- | --- |
-| 1 | 150 | Earn stock dual and base plan type. Reconcile the current plan schema and amount/settlement fields before writes. |
-| 2 | 163 | LaunchPool, HODLer and CandyDrop. Check participation, eligibility and claim contracts separately. |
-| 3 | 182 | Stock trading modes addressed; the Stock Options API family remains. Review identifiers, units and order semantics separately. |
-
-Recheck the published index before starting the next batch and at closure. Next retrospective after turn 28, mandatory before turn 30, or at closure if earlier.
+- Release build: zero warnings/errors. All 2,643 offline tests passed, including 455 OTC tests. No PublicIntegration, LiveCapture, live accounts or publication. Exchange eligibility, document ownership, review and execution remain server-side. Updated migration guidance and reprioritized the remaining groups.
 
 ## Development turn 23, 24 December 2026
 
@@ -112,7 +119,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 24. Retrospectives after turns 4, 8, 12, 16, 20 and 24 are complete. The latest review covers the December work above. Next retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
+- Current catch-up development turn: 25. Retrospectives after turns 4, 8, 12, 16, 20 and 24 are complete. The latest review covers the December work above. Next retrospective after turn 28, mandatory before turn 30 or at closure if earlier.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 

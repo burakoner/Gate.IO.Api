@@ -8,7 +8,7 @@ public record GateEarnDualPlan
     /// <summary>
     /// Product ID
     /// </summary>
-    [JsonProperty("id")]
+    [JsonProperty("id"), JsonConverter(typeof(GateEarnDualValueConverter))]
     public long Id { get; set; }
 
     /// <summary>
@@ -18,10 +18,10 @@ public record GateEarnDualPlan
     public string InstrumentName { get; set; }
 
     /// <summary>
-    /// Product type
+    /// Put (buy low) or call (sell high)
     /// </summary>
     [JsonProperty("type")]
-    [JsonConverter(typeof(MapConverter))]
+    [JsonConverter(typeof(GateEarnDualTypeConverter))]
     public GateEarnDualOptionType Type { get; set; }
 
     /// <summary>
@@ -39,7 +39,7 @@ public record GateEarnDualPlan
     /// <summary>
     /// Strike price
     /// </summary>
-    [JsonProperty("exercise_price")]
+    [JsonProperty("exercise_price"), JsonConverter(typeof(GateDecimalConverter))]
     public decimal ExercisePrice { get; set; }
 
     /// <summary>
@@ -78,6 +78,6 @@ public record GateEarnDualPlan
     /// <summary>
     /// Product status
     /// </summary>
-    [JsonProperty("status"), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("status"), JsonConverter(typeof(GateEarnDualTypeConverter))]
     public GateEarnDualPlanStatus Status { get; set; }
 }

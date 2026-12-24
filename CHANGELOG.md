@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 25, Earn stock dual investment)
+  - Reconciled [v4.106.150](https://www.gate.com/docs/developers/apiv4/en/#changelog) with the [current Earn endpoints](https://www.gate.com/docs/developers/apiv4/en/earn/). Added eight stock dual routes and verified the existing crypto plan direction and price mapping.
+  - [Usage](README.md#earn-stock-dual-investment): stock funding flags are opt-in, redemption needs the matching preview token and reinvestment requires an explicit order and decision. Canceled or unverified subscriptions are not successful placements. No automatic retry.
+  - Release build clean. All 2,700 offline tests passed, including 75 Earn-filtered tests. No live operations or package version change. [Two indexed entries remain](EXECUTION_PLAN.md).
+
 - Unreleased - 24 December 2026 (development turn 24, OTC bank applications and retrospective)
   - Addressed [v4.106.199](https://www.gate.com/docs/developers/apiv4/en/#changelog) against [Gate OTC](https://www.gate.com/docs/developers/apiv4/en/otc/). Added requirements, detail, pending summary, compliance submission and rejected-application resubmission. Updated bank creation, checklist and personal/enterprise JSON and multipart submissions.
   - [Usage and compatibility](README.md#otc-bank-applications-and-review): use full unmasked account numbers for creation and changes, send explicit consent only when required, keep idempotency keys and review versions, distinguish omitted categories from clearing them. Check structured business errors even on HTTP 200, including delete/default. Bank request metadata omits query values and bodies.

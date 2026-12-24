@@ -3,7 +3,7 @@ namespace Gate.IO.Api.Earn;
 /// <summary>
 /// Gate.IO Earn REST API Client
 /// </summary>
-public class GateEarnRestApiClient
+public partial class GateEarnRestApiClient
 {
     // Api
     private const string api = "api";
@@ -98,16 +98,12 @@ public class GateEarnRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateEarnDualPlan>>> GetDualInvestmentPlansAsync(GateEarnDualPlanQueryRequest request, CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection();
-        parameters.AddOptional("plan_id", request.PlanId);
-        parameters.AddOptional("coin", request.Coin);
-        parameters.AddOptionalEnum("type", request.Type);
-        parameters.AddOptionalEnum("quote_currency", request.QuoteCurrency);
-        parameters.AddOptionalEnum("sort", request.Sort);
-        parameters.AddOptional("page", request.Page);
-        parameters.AddOptional("page_size", request.PageSize);
-
-        return _.SendRequestInternal<List<GateEarnDualPlan>>(_.GetUrl(api, v4, earn, "dual/investment_plan"), HttpMethod.Get, ct, queryParameters: parameters);
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        ValidateDualEnum(request.QuoteCurrency, nameof(request.QuoteCurrency));
+        var query = PlanFilters(request.PlanId, request.Coin, request.Type,
+            request.QuoteCurrency.HasValue ? MapConverter.GetString(request.QuoteCurrency.Value) : null,
+            request.Sort, request.Page, request.PageSize);
+        return SendDualAsync<List<GateEarnDualPlan>>("dual/investment_plan", ct, false, query);
     }
 
     /// <summary>
