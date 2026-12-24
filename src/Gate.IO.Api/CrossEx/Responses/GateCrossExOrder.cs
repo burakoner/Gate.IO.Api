@@ -72,19 +72,19 @@ public record GateCrossExOrder
     /// <summary>
     /// Order quantity in the base currency.
     /// </summary>
-    [JsonProperty("qty")]
+    [JsonProperty("qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Quantity { get; set; }
 
     /// <summary>
     /// Order quantity in the quote currency.
     /// </summary>
-    [JsonProperty("quote_qty")]
+    [JsonProperty("quote_qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? QuoteQuantity { get; set; }
 
     /// <summary>
     /// Order price.
     /// </summary>
-    [JsonProperty("price")]
+    [JsonProperty("price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Price { get; set; }
 
     /// <summary>
@@ -99,19 +99,19 @@ public record GateCrossExOrder
     /// <summary>
     /// Filled base amount.
     /// </summary>
-    [JsonProperty("executed_qty")]
+    [JsonProperty("executed_qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ExecutedQuantity { get; set; }
 
     /// <summary>
     /// Filled quote amount.
     /// </summary>
-    [JsonProperty("executed_amount")]
+    [JsonProperty("executed_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ExecutedAmount { get; set; }
 
     /// <summary>
     /// Average filled price.
     /// </summary>
-    [JsonProperty("executed_avg_price")]
+    [JsonProperty("executed_avg_price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ExecutedAveragePrice { get; set; }
 
     /// <summary>
@@ -126,19 +126,19 @@ public record GateCrossExOrder
     /// <summary>
     /// Fee amount.
     /// </summary>
-    [JsonProperty("fee")]
+    [JsonProperty("fee"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Fee { get; set; }
 
     /// <summary>
     /// Whether this is a reduce-only order.
     /// </summary>
-    [JsonProperty("reduce_only")]
+    [JsonProperty("reduce_only"), JsonConverter(typeof(GateCrossExBooleanStringConverter))]
     public bool? ReduceOnly { get; set; }
 
     /// <summary>
     /// Order leverage multiplier.
     /// </summary>
-    [JsonProperty("leverage")]
+    [JsonProperty("leverage"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Leverage { get; set; }
 
     /// <summary>
@@ -151,19 +151,19 @@ public record GateCrossExOrder
     /// <summary>
     /// Base quantity of the latest fill.
     /// </summary>
-    [JsonProperty("last_executed_qty")]
+    [JsonProperty("last_executed_qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? LastExecutedQuantity { get; set; }
 
     /// <summary>
     /// Price of the latest fill.
     /// </summary>
-    [JsonProperty("last_executed_price")]
+    [JsonProperty("last_executed_price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? LastExecutedPrice { get; set; }
 
     /// <summary>
     /// Quote amount of the latest fill.
     /// </summary>
-    [JsonProperty("last_executed_amount")]
+    [JsonProperty("last_executed_amount"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? LastExecutedAmount { get; set; }
 
     /// <summary>

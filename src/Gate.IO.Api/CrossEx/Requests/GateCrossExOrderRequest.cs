@@ -15,7 +15,9 @@ public record GateCrossExOrderRequest
     /// <summary>
     /// Trading pair identifier in Exchange_Business_Base_Counter form. Examples: KRAKEN_FUTURE_ADA_USD,
     /// HYPERLIQUID_FUTURE_ADA_USDC, DERIBIT_FUTURE_ADA_USDC and LIGHTER_FUTURE_ADA_USDC.
-    /// Kraken, Hyperliquid and Lighter support futures only; Bybit and Deribit do not support margin pairs.
+    /// Kraken, Hyperliquid, Lighter and Aster support futures only; Bybit and Deribit do not support margin pairs.
+    /// Securities use US/HK/KR/JP and STOCK/ETF, GTC, base quantity and the listing market price.
+    /// Use the full Hyperliquid symbol including its DEX prefix.
     /// </summary>
     [JsonProperty("symbol", Required = Required.Always)]
     [JsonConverter(typeof(GateCrossExActionValueConverter))]

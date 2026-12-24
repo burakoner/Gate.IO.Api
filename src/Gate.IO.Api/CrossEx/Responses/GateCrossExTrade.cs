@@ -8,19 +8,19 @@ public record GateCrossExTrade
     /// <summary>
     /// Gets or sets the User ID.
     /// </summary>
-    [JsonProperty("user_id")]
+    [JsonProperty("user_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? UserId { get; set; }
 
     /// <summary>
     /// Gets or sets the Transaction ID.
     /// </summary>
-    [JsonProperty("transaction_id")]
+    [JsonProperty("transaction_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? TransactionId { get; set; }
 
     /// <summary>
     /// Gets or sets the Order ID.
     /// </summary>
-    [JsonProperty("order_id")]
+    [JsonProperty("order_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long? OrderId { get; set; }
 
     /// <summary>
@@ -56,19 +56,19 @@ public record GateCrossExTrade
     /// <summary>
     /// Gets or sets the Quantity.
     /// </summary>
-    [JsonProperty("qty")]
+    [JsonProperty("qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Quantity { get; set; }
 
     /// <summary>
     /// Gets or sets the Price.
     /// </summary>
-    [JsonProperty("price")]
+    [JsonProperty("price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Price { get; set; }
 
     /// <summary>
     /// Gets or sets the Fee.
     /// </summary>
-    [JsonProperty("fee")]
+    [JsonProperty("fee"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Fee { get; set; }
 
     /// <summary>
@@ -80,7 +80,7 @@ public record GateCrossExTrade
     /// <summary>
     /// Gets or sets the Fee Rate.
     /// </summary>
-    [JsonProperty("fee_rate")]
+    [JsonProperty("fee_rate"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? FeeRate { get; set; }
 
     /// <summary>
@@ -92,7 +92,7 @@ public record GateCrossExTrade
     /// <summary>
     /// Gets or sets the Realized PnL.
     /// </summary>
-    [JsonProperty("rpnl")]
+    [JsonProperty("rpnl"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? RealizedPnl { get; set; }
 
     /// <summary>
@@ -113,4 +113,8 @@ public record GateCrossExTrade
     [JsonProperty("create_time")]
     [JsonConverter(typeof(DateTimeConverter))]
     public DateTime? CreateTime { get; set; }
+
+    /// <summary>USDT per unit of the listing currency. Older fills may omit the rate.</summary>
+    [JsonProperty("fx_rate"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal? FxRate { get; set; }
 }

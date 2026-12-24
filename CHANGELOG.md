@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 22, CrossEx)
+  - Addressed Gate entries 152, 157, 175, 186, 194 and 197. Added public opening capacity, signed securities positions and eleven signed prediction market and fund routes. See [migration notes](README.md#crossex-securities-capacity-and-prediction-markets) and [remaining work](EXECUTION_PLAN.md).
+  - Added stock/ETF and Aster support, full symbol tags, rebase and exact history filters, position risk tiers and margin data, FX and valuation prices, transfer status, decimal-string fees and USDC prediction funding. Amendments require a positive change. Incomplete REST order snapshots and unsupported transfer routes fail explicitly.
+  - Release solution built with no warnings or errors. All 2,528 offline tests passed, including 636 CrossEx tests. No live exchange requests or package version change.
+
 - Unreleased - 24 December 2026 (development turn 21, partial catch-up after v4.106.144)
   - See [Gate's release index](https://www.gate.com/docs/developers/apiv4/en/#changelog), [endpoint evidence and remaining work](EXECUTION_PLAN.md) and [migration notes](README.md#december-2026-migration-unreleased). The package version has not changed.
   - Corrected Futures trigger amendments, 205 handling, required trail price source and seven nested business results. Added Spot and Futures RPI depth and opt-in orders, trade microseconds, batch and dividend metadata. Added Spot Earn redemption and security identifiers. Updated order validations and TP/SL semantics.

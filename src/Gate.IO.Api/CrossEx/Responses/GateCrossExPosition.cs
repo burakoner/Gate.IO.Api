@@ -32,43 +32,43 @@ public record GateCrossExPosition
     /// <summary>
     /// Gets or sets the Initial Margin.
     /// </summary>
-    [JsonProperty("initial_margin")]
+    [JsonProperty("initial_margin"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? InitialMargin { get; set; }
 
     /// <summary>
     /// Gets or sets the Maintenance Margin.
     /// </summary>
-    [JsonProperty("maintenance_margin")]
+    [JsonProperty("maintenance_margin"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? MaintenanceMargin { get; set; }
 
     /// <summary>
     /// Gets or sets the Position Quantity.
     /// </summary>
-    [JsonProperty("position_qty")]
+    [JsonProperty("position_qty"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? PositionQuantity { get; set; }
 
     /// <summary>
     /// Gets or sets the Position Value.
     /// </summary>
-    [JsonProperty("position_value")]
+    [JsonProperty("position_value"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? PositionValue { get; set; }
 
     /// <summary>
     /// Gets or sets the Unrealized PnL.
     /// </summary>
-    [JsonProperty("upnl")]
+    [JsonProperty("upnl"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? UnrealizedPnl { get; set; }
 
     /// <summary>
     /// Gets or sets the Unrealized PnL Rate.
     /// </summary>
-    [JsonProperty("upnl_rate")]
+    [JsonProperty("upnl_rate"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? UnrealizedPnlRate { get; set; }
 
     /// <summary>
     /// Gets or sets the Entry Price.
     /// </summary>
-    [JsonProperty("entry_price")]
+    [JsonProperty("entry_price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? EntryPrice { get; set; }
 
     [JsonProperty("avg_price")]
@@ -77,37 +77,37 @@ public record GateCrossExPosition
     /// <summary>
     /// Gets or sets the Mark Price.
     /// </summary>
-    [JsonProperty("mark_price")]
+    [JsonProperty("mark_price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? MarkPrice { get; set; }
 
     /// <summary>
     /// Gets or sets the Leverage.
     /// </summary>
-    [JsonProperty("leverage")]
+    [JsonProperty("leverage"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Leverage { get; set; }
 
     /// <summary>
     /// Gets or sets the Maximum Leverage.
     /// </summary>
-    [JsonProperty("max_leverage")]
+    [JsonProperty("max_leverage"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? MaximumLeverage { get; set; }
 
     /// <summary>
     /// Gets or sets the Risk Limit.
     /// </summary>
-    [JsonProperty("risk_limit")]
+    [JsonProperty("risk_limit"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? RiskLimit { get; set; }
 
     /// <summary>
     /// Gets or sets the Fee.
     /// </summary>
-    [JsonProperty("fee")]
+    [JsonProperty("fee"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? Fee { get; set; }
 
     /// <summary>
     /// Gets or sets the accumulated position funding fee. A positive value indicates a gain; a negative value indicates a loss.
     /// </summary>
-    [JsonProperty("funding_fee")]
+    [JsonProperty("funding_fee"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? FundingFee { get; set; }
 
     /// <summary>
@@ -134,6 +134,22 @@ public record GateCrossExPosition
     /// <summary>
     /// Gets or sets the Closed PnL.
     /// </summary>
-    [JsonProperty("closed_pnl")]
+    [JsonProperty("closed_pnl"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
     public decimal? ClosedPnl { get; set; }
+
+    /// <summary>Isolated collateral, zero in cross mode.</summary>
+    [JsonProperty("isolated_margin"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal? IsolatedMargin { get; set; }
+
+    /// <summary>CROSS or ISOLATED.</summary>
+    [JsonProperty("margin_mode")]
+    public string MarginMode { get; set; }
+
+    /// <summary>Zero in cross mode or when an isolated position will not be liquidated.</summary>
+    [JsonProperty("liq_price"), JsonConverter(typeof(GateFuturesOrderDecimalStringConverter))]
+    public decimal? LiquidationPrice { get; set; }
+
+    /// <summary>Null if unreported, empty if no position-specific tiers apply.</summary>
+    [JsonProperty("risk_limits")]
+    public List<GateCrossExPositionRiskLimit> RiskLimits { get; set; }
 }

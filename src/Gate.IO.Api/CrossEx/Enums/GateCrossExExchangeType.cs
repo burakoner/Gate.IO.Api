@@ -58,4 +58,24 @@ public enum GateCrossExExchangeType
     /// </summary>
     [Map("LIGHTER")]
     Lighter = 9,
+
+    /// <summary>Aster futures.</summary>
+    [Map("ASTER")]
+    Aster = 10,
+
+    /// <summary>US securities.</summary>
+    [Map("US")]
+    US = 11,
+
+    /// <summary>Hong Kong securities.</summary>
+    [Map("HK")]
+    HK = 12,
+
+    /// <summary>South Korean securities.</summary>
+    [Map("KR")]
+    KR = 13,
+
+    /// <summary>Japanese securities.</summary>
+    [Map("JP")]
+    JP = 14,
 }

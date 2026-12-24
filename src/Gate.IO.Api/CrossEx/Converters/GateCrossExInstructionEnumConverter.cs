@@ -10,7 +10,7 @@ public class GateCrossExInstructionEnumConverter : JsonConverter
     public override bool CanConvert(Type objectType)
     {
         var type = Nullable.GetUnderlyingType(objectType) ?? objectType;
-        return type == typeof(GateCrossExOrderSide) || type == typeof(GateCrossExOrderType)
+        return type == typeof(GateCrossExPredictionOutcome) || type == typeof(GateCrossExOrderSide) || type == typeof(GateCrossExOrderType)
             || type == typeof(GateCrossExTimeInForce) || type == typeof(GateCrossExExchangeType)
             || type == typeof(GateCrossExTransferAccountType) || type == typeof(GateCrossExMarginMode);
     }
@@ -37,6 +37,7 @@ public class GateCrossExInstructionEnumConverter : JsonConverter
     // ApiSharp's generic map lookup needs the concrete enum type, not System.Enum.
     private static string GetWireValue(Enum value) => value switch
     {
+        GateCrossExPredictionOutcome outcome => MapConverter.GetString(outcome),
         GateCrossExOrderSide side => MapConverter.GetString(side),
         GateCrossExOrderType type => MapConverter.GetString(type),
         GateCrossExTimeInForce time => MapConverter.GetString(time),

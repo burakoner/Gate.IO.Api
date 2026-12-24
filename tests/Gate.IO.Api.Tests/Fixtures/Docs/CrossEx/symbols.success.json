@@ -3,6 +3,7 @@
     "symbol": "BINANCE_FUTURE_BTC_USDT",
     "exchange_type": "BINANCE",
     "business_type": "FUTURE",
+    "tag": "",
     "state": "live",
     "min_size": "0.001",
     "min_notional": "5",

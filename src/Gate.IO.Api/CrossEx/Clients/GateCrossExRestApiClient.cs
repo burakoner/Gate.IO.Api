@@ -3,7 +3,7 @@ namespace Gate.IO.Api.CrossEx;
 /// <summary>
 /// Gate.IO CrossEx REST API client
 /// </summary>
-public class GateCrossExRestApiClient
+public partial class GateCrossExRestApiClient
 {
     // Api
     private const string api = "api";
@@ -26,6 +26,105 @@ public class GateCrossExRestApiClient
         if (!Enum.IsDefined(typeof(T), value)) throw new ArgumentOutOfRangeException(name, "Undefined CrossEx instruction enum");
     }
 
+    private static void ValidateSymbol(string symbol)
+    {
+        if (symbol != null && (string.IsNullOrWhiteSpace(symbol) || symbol.Any(char.IsWhiteSpace) || symbol.Any(char.IsControl) || symbol.Contains(',')))
+            throw new ArgumentException("Specify one complete symbol", nameof(symbol));
+    }
+
+    private static bool IsSecurityMarket(GateCrossExExchangeType market)
+        => market is GateCrossExExchangeType.US or GateCrossExExchangeType.HK or GateCrossExExchangeType.KR or GateCrossExExchangeType.JP;
+
+    private static bool IsSecurity(string symbol)
+    {
+        var parts = symbol.Split('_');
+        var market = parts[0] is "US" or "HK" or "KR" or "JP";
+        var security = parts.Length > 1 && parts[1] is "STOCK" or "ETF";
+        if (!market && !security) return false;
+        if (!market || !security || parts.Length != 4 || parts[2].Length == 0 || parts[3] != "USDT")
+            throw new ArgumentException("Expected {US|HK|KR|JP}_{STOCK|ETF}_{code}_USDT", nameof(symbol));
+        return true;
+    }
+
+    private static string OrderReference(string orderId)
+    {
+        if (string.IsNullOrEmpty(orderId) || !Regex.IsMatch(orderId, @"\A[A-Za-z0-9_-]+\z"))
+            throw new ArgumentException("Specify a single order ID or client reference", nameof(orderId));
+        return orderId;
+    }
+
+    private static void ValidateTransfer(GateCrossExTransferRequest request)
+    {
+        if (request.Amount <= 0) throw new ArgumentOutOfRangeException(nameof(request.Amount));
+        if (request.From == request.To) throw new ArgumentException("Transfer accounts must differ", nameof(request.To));
+        bool Uses(GateCrossExTransferAccountType account) => request.From == account || request.To == account;
+        var spot = Uses(GateCrossExTransferAccountType.Spot);
+        var usdt = request.Coin == "USDT";
+        var usdc = request.Coin == "USDC";
+        if ((Uses(GateCrossExTransferAccountType.CrossExAster) && (!spot || !usdt))
+            || ((Uses(GateCrossExTransferAccountType.CrossExFund) || Uses(GateCrossExTransferAccountType.CrossExHyperliquid)
+                || Uses(GateCrossExTransferAccountType.CrossExLighter)) && (!spot || !usdc))
+            || (Uses(GateCrossExTransferAccountType.CrossExDeribit) && !usdc)
+            || ((Uses(GateCrossExTransferAccountType.CrossExKraken) || Uses(GateCrossExTransferAccountType.CrossEx)) && !usdt))
+            throw new ArgumentException("Unsupported currency or route for these CrossEx accounts", nameof(request));
+    }
+
+    private static DateTime? Utc(DateTime? time) => time?.Kind == DateTimeKind.Local ? time.Value.ToUniversalTime() : time;
+
+    private static void ValidateRange(DateTime? from, DateTime? to, int? page, int? limit, int? maximum = null)
+    {
+        if (page < 0) throw new ArgumentOutOfRangeException(nameof(page));
+        if (limit <= 0 || limit > maximum) throw new ArgumentOutOfRangeException(nameof(limit));
+        if (Utc(from) > Utc(to)) throw new ArgumentException("Start time must not exceed end time", nameof(from));
+    }
+
+    private async Task<RestCallResult<List<T>>> ReadListAsync<T>(string path, ParameterCollection query, CancellationToken ct,
+        bool signed = true, Func<T, bool> valid = null) where T : class
+    {
+        var result = await _.SendRequestInternal<List<T>>(_.GetUrl(api, v4, crossex, path), HttpMethod.Get, ct, signed,
+            queryParameters: query).ConfigureAwait(false);
+        if (result.Success && (result.Data == null || result.Data.Any(item => item == null || valid?.Invoke(item) == false)))
+            return result.AsError<List<T>>(new DeserializeError("Expected a CrossEx array of valid records", null));
+        return result;
+    }
+
+    /// <summary>Public futures opening capacity below the reporting threshold. Missing sides are not zero.</summary>
+    public async Task<RestCallResult<List<GateCrossExOpenCapacity>>> GetOpenCapacityAsync(CancellationToken ct = default)
+    {
+        // Gate uses a JSON number here rather than a decimal string. Avoid a Double round trip.
+        var serializer = JsonSerializer.Create(new JsonSerializerSettings { FloatParseHandling = FloatParseHandling.Decimal });
+        var result = await _.SendRequestInternal<List<GateCrossExOpenCapacity>>(_.GetUrl(api, v4, crossex, "rule/open_capacity"),
+            HttpMethod.Get, ct, false, deserializer: serializer).ConfigureAwait(false);
+        if (!result.Success) return result;
+        try
+        {
+            var rows = result.Data;
+            if (!string.IsNullOrEmpty(result.Raw))
+            {
+                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { FloatParseHandling = FloatParseHandling.Decimal };
+                rows = serializer.Deserialize<List<GateCrossExOpenCapacity>>(reader);
+            }
+            if (rows != null && rows.All(x => !string.IsNullOrWhiteSpace(x?.Symbol)
+                && x.PositionSide is GateCrossExPositionSide.Long or GateCrossExPositionSide.Short && x.AvailableToOpenNotional >= 0))
+                return result.As(rows);
+        }
+        catch (JsonException) { }
+        return result.AsError<List<GateCrossExOpenCapacity>>(new DeserializeError("Invalid CrossEx opening capacity", null));
+    }
+
+    /// <summary>List equity positions. Prices and PnL are in the listing currency, not USDT.</summary>
+    public Task<RestCallResult<List<GateCrossExSecurityPosition>>> GetSecurityPositionsAsync(string symbol = null,
+        GateCrossExExchangeType? exchangeType = null, CancellationToken ct = default)
+    {
+        ValidateSymbol(symbol);
+        if (symbol != null && !IsSecurity(symbol)) throw new ArgumentException("Expected a stock or ETF", nameof(symbol));
+        if (exchangeType.HasValue && !IsSecurityMarket(exchangeType.Value)) throw new ArgumentOutOfRangeException(nameof(exchangeType));
+        var query = new ParameterCollection();
+        query.AddOptional("symbol", symbol);
+        query.AddOptionalEnum("exchange_type", exchangeType);
+        return ReadListAsync<GateCrossExSecurityPosition>("security_positions", query, ct);
+    }
+
     private static string JoinValues(IEnumerable<string> values)
         => values == null ? null : string.Join(",", values.Where(x => !string.IsNullOrWhiteSpace(x)));
 
@@ -37,14 +136,14 @@ public class GateCrossExRestApiClient
 
     private static void AddMilliseconds(ParameterCollection parameters, DateTime? from, DateTime? to)
     {
-        parameters.AddOptional("from", from?.ConvertToMilliseconds());
-        parameters.AddOptional("to", to?.ConvertToMilliseconds());
+        parameters.AddOptional("from", Utc(from)?.ConvertToMilliseconds());
+        parameters.AddOptional("to", Utc(to)?.ConvertToMilliseconds());
     }
 
     private static void AddSeconds(ParameterCollection parameters, DateTime? from, DateTime? to)
     {
-        parameters.AddOptional("from", from?.ConvertToSeconds());
-        parameters.AddOptional("to", to?.ConvertToSeconds());
+        parameters.AddOptional("from", Utc(from)?.ConvertToSeconds());
+        parameters.AddOptional("to", Utc(to)?.ConvertToSeconds());
     }
 
     private static void AddHistoryParameters(ParameterCollection parameters, GateCrossExHistoryQueryRequest request)
@@ -52,6 +151,28 @@ public class GateCrossExRestApiClient
         AddPaging(parameters, request.Page, request.Limit);
         parameters.AddOptional("symbol", request.Symbol);
         AddMilliseconds(parameters, request.From, request.To);
+    }
+
+    private static ParameterCollection OrderHistoryParameters(GateCrossExHistoryQueryRequest request, bool includeOrderFilters)
+    {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        ValidateSymbol(request.Symbol);
+        ValidateRange(request.From, request.To, request.Page, request.Limit, includeOrderFilters ? null : 1000);
+        if (request.OrderId <= 0) throw new ArgumentOutOfRangeException(nameof(request.OrderId));
+        if (!includeOrderFilters && (request.Attributes != null || request.Text != null))
+            throw new ArgumentException("Trade history does not support text or attributes", nameof(request));
+        var parameters = new ParameterCollection();
+        AddHistoryParameters(parameters, request);
+        parameters.AddOptional("order_id", request.OrderId);
+        if (request.Text != null) ValidateRequiredValue(request.Text, nameof(request.Text));
+        parameters.AddOptional("text", request.Text);
+        if (request.Attributes != null)
+        {
+            var attributes = request.Attributes.ToArray();
+            foreach (var item in attributes) ValidateInstructionEnum(item, nameof(request.Attributes));
+            if (attributes.Length > 0) parameters.Add("attributes", string.Join(",", attributes.Select(MapConverter.GetString)));
+        }
+        return parameters;
     }
 
     private static void AddPositionParameters(ParameterCollection parameters, GateCrossExPositionQueryRequest request)
@@ -92,8 +213,8 @@ public class GateCrossExRestApiClient
         parameters.AddOptional("symbols", symbols == null || symbols.Count == 0 ? null : string.Join(",", symbols));
 
         var result = await _.SendRequestInternal<List<GateCrossExSymbol>>(_.GetUrl(api, v4, crossex, "rule/symbols"), HttpMethod.Get, ct, queryParameters: parameters).ConfigureAwait(false);
-        if (result.Success && result.Data == null)
-            return result.AsError<List<GateCrossExSymbol>>(new DeserializeError("Expected a CrossEx symbols array", result.Data));
+        if (result.Success && (result.Data == null || result.Data.Any(row => row?.Tag == null)))
+            return result.AsError<List<GateCrossExSymbol>>(new DeserializeError("Expected CrossEx symbols with tag", null));
         return result;
     }
 
@@ -143,10 +264,11 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExTransferCoin>>> GetTransferCoinsAsync(GateCrossExTransferCoinQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
         var parameters = new ParameterCollection();
         parameters.AddOptional("coin", request.Coin);
 
-        return _.SendRequestInternal<List<GateCrossExTransferCoin>>(_.GetUrl(api, v4, crossex, "transfers/coin"), HttpMethod.Get, ct, queryParameters: parameters);
+        return ReadListAsync<GateCrossExTransferCoin>("transfers/coin", parameters, ct, signed: false);
     }
 
     /// <summary>
@@ -171,13 +293,18 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExTransferRecord>>> GetTransferHistoryAsync(GateCrossExTransferHistoryQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        ValidateRange(request.From, request.To, request.Page, request.Limit, 1000);
+        if (request.Status.HasValue) ValidateInstructionEnum(request.Status.Value, nameof(request.Status));
+        if (request.OrderId != null) ValidateRequiredValue(request.OrderId, nameof(request.OrderId));
         var parameters = new ParameterCollection();
         parameters.AddOptional("coin", request.Coin);
         parameters.AddOptional("order_id", request.OrderId);
+        parameters.AddOptionalEnum("status", request.Status);
         AddSeconds(parameters, request.From, request.To);
         AddPaging(parameters, request.Page, request.Limit);
 
-        return _.SendRequestInternal<List<GateCrossExTransferRecord>>(_.GetUrl(api, v4, crossex, "transfers"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return ReadListAsync<GateCrossExTransferRecord>("transfers", parameters, ct);
     }
 
     /// <summary>
@@ -204,9 +331,11 @@ public class GateCrossExRestApiClient
     public async Task<RestCallResult<GateCrossExTransferResult>> TransferAsync(GateCrossExTransferRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
         ValidateRequiredValue(request.Coin, nameof(request.Coin));
         ValidateInstructionEnum(request.From, nameof(request.From));
         ValidateInstructionEnum(request.To, nameof(request.To));
+        ValidateTransfer(request);
 
         var parameters = new ParameterCollection
         {
@@ -277,6 +406,7 @@ public class GateCrossExRestApiClient
     public async Task<RestCallResult<GateCrossExOrderActionResult>> PlaceOrderAsync(GateCrossExOrderRequest request, CancellationToken ct = default)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
         ValidateRequiredValue(request.Symbol, nameof(request.Symbol));
         ValidateInstructionEnum(request.Side, nameof(request.Side));
         if (request.Type.HasValue) ValidateInstructionEnum(request.Type.Value, nameof(request.Type));
@@ -292,7 +422,24 @@ public class GateCrossExRestApiClient
             && (request.TimeInForce == GateCrossExTimeInForce.PendingOrCancelled || request.TimeInForce == GateCrossExTimeInForce.RetailPriceImprovement))
             throw new ArgumentException("Market orders cannot use POC or RPI", nameof(request.TimeInForce));
 
+        ValidateSymbol(request.Symbol);
         var symbolParts = request.Symbol.Split('_');
+        if (IsSecurity(request.Symbol))
+        {
+            if (request.TimeInForce is not (null or GateCrossExTimeInForce.GoodTillCancelled))
+                throw new ArgumentException("Stocks and ETFs require GTC", nameof(request.TimeInForce));
+            if (request.QuoteQuantity.HasValue)
+                throw new ArgumentException("Use share quantity for stocks and ETFs", nameof(request.QuoteQuantity));
+        }
+        if (symbolParts.Length >= 4)
+        {
+            var futuresOnly = symbolParts[0] is "HYPERLIQUID" or "LIGHTER" or "ASTER";
+            if (futuresOnly && symbolParts[1] == "FUTURE" && request.TimeInForce == GateCrossExTimeInForce.FillOrKill)
+                throw new ArgumentException("This venue does not support FOK for futures", nameof(request.TimeInForce));
+            if (((futuresOnly || symbolParts[0] == "KRAKEN") && symbolParts[1] is "SPOT" or "MARGIN")
+                || (symbolParts[0] is "BYBIT" or "DERIBIT" && symbolParts[1] == "MARGIN"))
+                throw new ArgumentException("Unsupported venue and business combination", nameof(request.Symbol));
+        }
         if (symbolParts.Length >= 4 && symbolParts[1] == "MARGIN"
             && request.PositionSide != GateCrossExPositionSide.Long && request.PositionSide != GateCrossExPositionSide.Short)
             throw new ArgumentException("Margin orders require an explicit LONG or SHORT position side", nameof(request.PositionSide));
@@ -319,7 +466,12 @@ public class GateCrossExRestApiClient
         parameters.AddOptional("reduce_only", request.ReduceOnly.HasValue ? request.ReduceOnly.Value.ToString().ToLowerInvariant() : null);
         parameters.AddOptionalEnum("position_side", request.PositionSide);
 
-        var result = await SendCrossExActionRequestAsync<GateCrossExOrderActionResult>("orders", HttpMethod.Post, null, parameters, ct).ConfigureAwait(false);
+        return await SendOrderActionAsync("orders", HttpMethod.Post, parameters, ct).ConfigureAwait(false);
+    }
+
+    private async Task<RestCallResult<GateCrossExOrderActionResult>> SendOrderActionAsync(string path, HttpMethod method, ParameterCollection body, CancellationToken ct)
+    {
+        var result = await SendCrossExActionRequestAsync<GateCrossExOrderActionResult>(path, method, null, body, ct).ConfigureAwait(false);
         if (result.Success && (result.Data == null || string.IsNullOrWhiteSpace(result.Data.OrderId)))
             return result.AsError<GateCrossExOrderActionResult>(new DeserializeError("Expected a CrossEx order acknowledgement with an order ID", null));
         return result;
@@ -331,8 +483,23 @@ public class GateCrossExRestApiClient
     /// <param name="orderId">Order ID or client-defined order ID</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
-    public Task<RestCallResult<GateCrossExOrder>> GetOrderAsync(string orderId, CancellationToken ct = default)
-        => _.SendRequestInternal<GateCrossExOrder>(_.GetUrl(api, v4, crossex, $"orders/{orderId}"), HttpMethod.Get, ct, true);
+    public async Task<RestCallResult<GateCrossExOrder>> GetOrderAsync(string orderId, CancellationToken ct = default)
+    {
+        var result = await _.SendRequestInternal<GateCrossExOrder>(_.GetUrl(api, v4, crossex, $"orders/{OrderReference(orderId)}"), HttpMethod.Get, ct, true).ConfigureAwait(false);
+        if (result.Success && !CompleteOrder(result.Data))
+            return result.AsError<GateCrossExOrder>(new DeserializeError("Incomplete CrossEx order snapshot", null));
+        return result;
+    }
+
+    // REST snapshots require all fields. WebSocket updates share the model but can be partial.
+    private static bool CompleteOrder(GateCrossExOrder o)
+        => !string.IsNullOrWhiteSpace(o?.OrderId) && o.UserId != null && o.Text != null && o.State != null
+        && o.Symbol != null && o.Side != null && o.Type != null && o.ExchangeType != null && o.Attribute != null
+        && o.ExecutedAveragePrice.HasValue && o.ExecutedAmount.HasValue && o.ExecutedQuantity.HasValue
+        && o.TimeInForce != null && o.Price.HasValue && o.QuoteQuantity.HasValue && o.Quantity.HasValue
+        && o.BusinessType != null && o.Fee.HasValue && o.FeeCoin != null && o.ReduceOnly.HasValue && o.Leverage.HasValue
+        && o.LastExecutedPrice.HasValue && o.LastExecutedQuantity.HasValue && o.Reason != null && o.PositionSide != null
+        && o.LastExecutedAmount.HasValue && o.UpdateTime.HasValue && o.CreateTime.HasValue;
 
     /// <summary>
     /// Modify order
@@ -355,10 +522,13 @@ public class GateCrossExRestApiClient
     public Task<RestCallResult<GateCrossExOrderActionResult>> UpdateOrderAsync(string orderId, GateCrossExOrderUpdateRequest request, CancellationToken ct = default)
     {
         var parameters = new ParameterCollection();
-        parameters.AddOptionalString("qty", request.Quantity);
-        parameters.AddOptionalString("price", request.Price);
-
-        return _.SendRequestInternal<GateCrossExOrderActionResult>(_.GetUrl(api, v4, crossex, $"orders/{orderId}"), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
+        if (request.Quantity < 0 || request.Price < 0 || !(request.Quantity > 0 || request.Price > 0))
+            throw new ArgumentException("Supply a positive quantity or price. Zero keeps the other value unchanged.", nameof(request));
+        parameters.AddOptionalString("qty", request.Quantity == 0 ? 0m : request.Quantity);
+        parameters.AddOptionalString("price", request.Price == 0 ? 0m : request.Price);
+        return SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Put, parameters, ct);
     }
 
     /// <summary>
@@ -368,7 +538,7 @@ public class GateCrossExRestApiClient
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
     public Task<RestCallResult<GateCrossExOrderActionResult>> CancelOrderAsync(string orderId, CancellationToken ct = default)
-        => _.SendRequestInternal<GateCrossExOrderActionResult>(_.GetUrl(api, v4, crossex, $"orders/{orderId}"), HttpMethod.Delete, ct, true);
+        => SendOrderActionAsync($"orders/{OrderReference(orderId)}", HttpMethod.Delete, null, ct);
 
     /// <summary>
     /// Cancel multiple specified orders. Each item must provide an order ID or custom text; the order ID takes precedence when both are provided.
@@ -418,7 +588,7 @@ public class GateCrossExRestApiClient
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         ValidateInstructionEnum(request.ExchangeType, nameof(request.ExchangeType));
-        if (request.ExchangeType == GateCrossExExchangeType.CrossEx || request.ExchangeType == GateCrossExExchangeType.Deribit)
+        if (request.ExchangeType is GateCrossExExchangeType.CrossEx or GateCrossExExchangeType.Deribit or GateCrossExExchangeType.Aster || IsSecurityMarket(request.ExchangeType))
             throw new ArgumentOutOfRangeException(nameof(request.ExchangeType), "This exchange is not documented for CrossEx quotes");
         ValidateRequiredValue(request.FromCoin, nameof(request.FromCoin));
         ValidateRequiredValue(request.ToCoin, nameof(request.ToCoin));
@@ -482,12 +652,24 @@ public class GateCrossExRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
-    public Task<RestCallResult<GateCrossExAccount>> GetAccountAsync(GateCrossExAccountQueryRequest request, CancellationToken ct = default)
+    public async Task<RestCallResult<GateCrossExAccount>> GetAccountAsync(GateCrossExAccountQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        if (request.ExchangeType.HasValue)
+        {
+            ValidateInstructionEnum(request.ExchangeType.Value, nameof(request.ExchangeType));
+            if (request.ExchangeType == GateCrossExExchangeType.CrossEx || IsSecurityMarket(request.ExchangeType.Value))
+                throw new ArgumentException("Omit exchange_type in cross-exchange mode or supply a venue", nameof(request.ExchangeType));
+        }
         var parameters = new ParameterCollection();
         parameters.AddOptionalEnum("exchange_type", request.ExchangeType);
 
-        return _.SendRequestInternal<GateCrossExAccount>(_.GetUrl(api, v4, crossex, "accounts"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        var result = await _.SendRequestInternal<GateCrossExAccount>(_.GetUrl(api, v4, crossex, "accounts"), HttpMethod.Get, ct, true, queryParameters: parameters).ConfigureAwait(false);
+        // WebSocket asset deltas also use this model and can omit snapshot fields.
+        if (result.Success && (result.Data?.Assets == null || result.Data.Assets.Any(x =>
+                x?.BorrowingInitialMargin == null || x.BorrowingMaintenanceMargin == null)))
+            return result.AsError<GateCrossExAccount>(new DeserializeError("Incomplete CrossEx account snapshot", null));
+        return result;
     }
 
     /// <summary>
@@ -507,14 +689,30 @@ public class GateCrossExRestApiClient
     /// <param name="request">Request</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
-    public Task<RestCallResult<GateCrossExAccountUpdateResult>> UpdateAccountAsync(GateCrossExAccountUpdateRequest request, CancellationToken ct = default)
+    public async Task<RestCallResult<GateCrossExAccountUpdateResult>> UpdateAccountAsync(GateCrossExAccountUpdateRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        request = request with { };
+        if (!request.PositionMode.HasValue && !request.AccountMode.HasValue)
+            throw new ArgumentException("Specify a position or account mode", nameof(request));
+        if (request.PositionMode.HasValue) ValidateInstructionEnum(request.PositionMode.Value, nameof(request.PositionMode));
+        if (request.AccountMode.HasValue) ValidateInstructionEnum(request.AccountMode.Value, nameof(request.AccountMode));
+        if (request.ExchangeType.HasValue)
+        {
+            ValidateInstructionEnum(request.ExchangeType.Value, nameof(request.ExchangeType));
+            if (IsSecurityMarket(request.ExchangeType.Value))
+                throw new ArgumentException("Listing markets do not have a futures position mode", nameof(request.ExchangeType));
+        }
+
         var parameters = new ParameterCollection();
         parameters.AddOptionalEnum("position_mode", request.PositionMode);
         parameters.AddOptionalEnum("account_mode", request.AccountMode);
         parameters.AddOptionalEnum("exchange_type", request.ExchangeType);
 
-        return _.SendRequestInternal<GateCrossExAccountUpdateResult>(_.GetUrl(api, v4, crossex, "accounts"), HttpMethod.Put, ct, true, bodyParameters: parameters);
+        var result = await _.SendRequestInternal<GateCrossExAccountUpdateResult>(_.GetUrl(api, v4, crossex, "accounts"), HttpMethod.Put, ct, true, bodyParameters: parameters).ConfigureAwait(false);
+        if (result.Success && result.Data == null)
+            return result.AsError<GateCrossExAccountUpdateResult>(new DeserializeError("Expected a CrossEx account update acknowledgement", null));
+        return result;
     }
 
     /// <summary>
@@ -829,11 +1027,18 @@ public class GateCrossExRestApiClient
     public Task<RestCallResult<List<GateCrossExPosition>>> GetPositionsAsync(GateCrossExPositionQueryRequest request, CancellationToken ct = default)
     {
         request ??= new GateCrossExPositionQueryRequest();
+        ValidateSymbol(request.Symbol);
+        if (request.ExchangeType.HasValue)
+        {
+            ValidateInstructionEnum(request.ExchangeType.Value, nameof(request.ExchangeType));
+            if (IsSecurityMarket(request.ExchangeType.Value)) throw new ArgumentException("Use GetSecurityPositionsAsync for listing markets");
+        }
 
         var parameters = new ParameterCollection();
         AddPositionParameters(parameters, request);
 
-        return _.SendRequestInternal<List<GateCrossExPosition>>(_.GetUrl(api, v4, crossex, "positions"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return ReadListAsync<GateCrossExPosition>("positions", parameters, ct, valid: p =>
+            p.RiskLimits == null || p.RiskLimits.All(group => group?.Tiers != null && group.Tiers.All(t => t != null)));
     }
 
     /// <summary>
@@ -909,12 +1114,16 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExOrder>>> GetOpenOrdersAsync(GateCrossExOpenOrdersQueryRequest request, CancellationToken ct = default)
     {
+        if (request == null) throw new ArgumentNullException(nameof(request));
+        ValidateSymbol(request.Symbol);
+        if (request.ExchangeType.HasValue) ValidateInstructionEnum(request.ExchangeType.Value, nameof(request.ExchangeType));
+        if (request.BusinessType.HasValue) ValidateInstructionEnum(request.BusinessType.Value, nameof(request.BusinessType));
         var parameters = new ParameterCollection();
         parameters.AddOptional("symbol", request.Symbol);
         parameters.AddOptionalEnum("exchange_type", request.ExchangeType);
         parameters.AddOptionalEnum("business_type", request.BusinessType);
 
-        return _.SendRequestInternal<List<GateCrossExOrder>>(_.GetUrl(api, v4, crossex, "open_orders"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return ReadListAsync<GateCrossExOrder>("open_orders", parameters, ct, valid: CompleteOrder);
     }
 
     /// <summary>
@@ -925,13 +1134,8 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExOrder>>> GetHistoricalOrdersAsync(GateCrossExHistoryQueryRequest request, CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection();
-        AddHistoryParameters(parameters, request);
-        parameters.AddOptional("attributes", request.Attributes == null
-            ? null
-            : string.Join(",", request.Attributes.Select(MapConverter.GetString)));
-
-        return _.SendRequestInternal<List<GateCrossExOrder>>(_.GetUrl(api, v4, crossex, "history_orders"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        var parameters = OrderHistoryParameters(request, includeOrderFilters: true);
+        return ReadListAsync<GateCrossExOrder>("history_orders", parameters, ct, valid: CompleteOrder);
     }
 
     /// <summary>
@@ -944,6 +1148,7 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public async Task<RestCallResult<List<GateCrossExHistoricalPosition>>> GetHistoricalPositionsAsync(GateCrossExHistoryQueryRequest request, CancellationToken ct = default)
     {
+        if (request?.OrderId != null || request?.Text != null) throw new ArgumentException("Order filters do not apply here", nameof(request));
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (request.Limit > 1000) throw new ArgumentOutOfRangeException(nameof(request.Limit), "Maximum limit is 1000");
         // Normalize explicit local instants only. Preserve the legacy UTC interpretation of unspecified values.
@@ -973,6 +1178,7 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExHistoricalMarginPosition>>> GetHistoricalMarginPositionsAsync(GateCrossExHistoryQueryRequest request, CancellationToken ct = default)
     {
+        if (request?.OrderId != null || request?.Text != null) throw new ArgumentException("Order filters do not apply here", nameof(request));
         var parameters = new ParameterCollection();
         AddHistoryParameters(parameters, request);
 
@@ -987,6 +1193,7 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExMarginInterestRecord>>> GetMarginInterestHistoryAsync(GateCrossExMarginInterestHistoryQueryRequest request, CancellationToken ct = default)
     {
+        if (request?.OrderId != null || request?.Text != null) throw new ArgumentException("Order filters do not apply here", nameof(request));
         var parameters = new ParameterCollection();
         AddHistoryParameters(parameters, request);
         parameters.AddOptionalEnum("exchange_type", request.ExchangeType);
@@ -1002,10 +1209,8 @@ public class GateCrossExRestApiClient
     /// <returns></returns>
     public Task<RestCallResult<List<GateCrossExTrade>>> GetTradeHistoryAsync(GateCrossExHistoryQueryRequest request, CancellationToken ct = default)
     {
-        var parameters = new ParameterCollection();
-        AddHistoryParameters(parameters, request);
-
-        return _.SendRequestInternal<List<GateCrossExTrade>>(_.GetUrl(api, v4, crossex, "history_trades"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        var parameters = OrderHistoryParameters(request, includeOrderFilters: false);
+        return ReadListAsync<GateCrossExTrade>("history_trades", parameters, ct);
     }
 
     /// <summary>
@@ -1017,6 +1222,7 @@ public class GateCrossExRestApiClient
     public Task<RestCallResult<List<GateCrossExAccountBookRecord>>> GetAccountBookAsync(GateCrossExAccountBookQueryRequest request = null, CancellationToken ct = default)
     {
         request ??= new GateCrossExAccountBookQueryRequest();
+        ValidateRange(request.From, request.To, request.Page, request.Limit);
         if (request.Limit > 1000)
             throw new ArgumentOutOfRangeException(nameof(request.Limit), "Limit cannot exceed 1000");
 
@@ -1026,7 +1232,7 @@ public class GateCrossExRestApiClient
         parameters.AddOptional("statement_type", request.StatementType);
         AddMilliseconds(parameters, request.From, request.To);
 
-        return _.SendRequestInternal<List<GateCrossExAccountBookRecord>>(_.GetUrl(api, v4, crossex, "account_book"), HttpMethod.Get, ct, true, queryParameters: parameters);
+        return ReadListAsync<GateCrossExAccountBookRecord>("account_book", parameters, ct);
     }
 
     /// <summary>

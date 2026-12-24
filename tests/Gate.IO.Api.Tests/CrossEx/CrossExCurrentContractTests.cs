@@ -103,7 +103,7 @@ public class CrossExCurrentContractTests
     [Fact]
     public void Current_response_field_inventories_are_complete()
     {
-        AssertFieldNames<GateCrossExSymbol>("symbol,exchange_type,business_type,state,min_size,min_notional,lot_size,tick_size,max_num_orders,max_market_size,max_limit_size,contract_size,liquidation_fee,delist_time,support_rpi,support_cross", "default_leverage");
+        AssertFieldNames<GateCrossExSymbol>("symbol,exchange_type,business_type,state,min_size,min_notional,lot_size,tick_size,max_num_orders,max_market_size,max_limit_size,contract_size,liquidation_fee,delist_time,support_rpi,support_cross,tag", "default_leverage");
         AssertFieldNames<GateCrossExHistoricalPosition>("position_id,user_id,symbol,closed_type,closed_pnl,closed_pnl_rate,open_avg_price,closed_avg_price,max_position_qty,closed_qty,closed_value,fee,liq_fee,funding_fee,position_side,position_mode,leverage,margin_mode,business_type,create_time,update_time");
         AssertFieldNames<GateCrossExIsolatedMarginResponse>("symbol,margin,position_side");
     }
@@ -254,7 +254,7 @@ public class CrossExCurrentContractTests
     [Fact]
     public async Task Missing_documented_required_symbol_limits_are_not_reported_as_zero()
     {
-        foreach (var field in new[] { "symbol", "exchange_type", "business_type", "state", "min_size", "min_notional", "lot_size", "tick_size", "max_num_orders", "max_market_size", "max_limit_size", "contract_size", "liquidation_fee", "delist_time" })
+        foreach (var field in new[] { "symbol", "exchange_type", "business_type", "state", "min_size", "min_notional", "lot_size", "tick_size", "max_num_orders", "max_market_size", "max_limit_size", "contract_size", "liquidation_fee", "delist_time", "tag" })
         {
             var value = (JObject)JsonFixture.Parse("Docs/CrossEx/symbols.current.success.json")[0]!;
             value.Remove(field);

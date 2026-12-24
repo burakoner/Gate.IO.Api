@@ -1,7 +1,7 @@
 namespace Gate.IO.Api.CrossEx;
 
 /// <summary>
-/// CrossEx transfer history query request
+/// CrossEx transfer history query request. Time filters retain Unix seconds; Gate does not specify their unit.
 /// </summary>
 public record GateCrossExTransferHistoryQueryRequest
 {
@@ -34,4 +34,7 @@ public record GateCrossExTransferHistoryQueryRequest
     /// Maximum records, max 1000
     /// </summary>
     public int? Limit { get; set; }
+
+    /// <summary>Optional PENDING, SUCCESS or FAIL filter.</summary>
+    public GateCrossExTransferStatus? Status { get; set; }
 }

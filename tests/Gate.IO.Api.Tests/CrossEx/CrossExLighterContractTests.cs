@@ -35,8 +35,8 @@ public class CrossExLighterContractTests
     {
         Assert.Equal(9, (int)GateCrossExExchangeType.Lighter);
         Assert.Equal(10, (int)GateCrossExTransferAccountType.CrossExLighter);
-        Assert.Equal(Enumerable.Range(1, 9), Enum.GetValues<GateCrossExExchangeType>().Select(x => (int)x));
-        Assert.Equal(Enumerable.Range(1, 10), Enum.GetValues<GateCrossExTransferAccountType>().Select(x => (int)x));
+        Assert.Equal(Enumerable.Range(1, 14), Enum.GetValues<GateCrossExExchangeType>().Select(x => (int)x));
+        Assert.Equal(Enumerable.Range(1, 12), Enum.GetValues<GateCrossExTransferAccountType>().Select(x => (int)x));
         Assert.Equal("LIGHTER", ApiSharp.Converters.MapConverter.GetString(GateCrossExExchangeType.Lighter));
         Assert.Equal("CROSSEX_LIGHTER", ApiSharp.Converters.MapConverter.GetString(GateCrossExTransferAccountType.CrossExLighter));
     }

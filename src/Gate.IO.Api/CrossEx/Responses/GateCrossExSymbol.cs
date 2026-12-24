@@ -24,7 +24,7 @@ public record GateCrossExSymbol
     public string BusinessType { get; set; }
 
     /// <summary>
-    /// Gets or sets the State.
+    /// Trading state, including live, suspend and rebase.
     /// </summary>
     [JsonProperty("state", Required = Required.Always)]
     public string State { get; set; }
@@ -120,4 +120,8 @@ public record GateCrossExSymbol
     [JsonProperty("support_cross")]
     [JsonConverter(typeof(GateCrossExBooleanStringConverter))]
     public bool? SupportsCross { get; set; }
+
+    /// <summary>Security description or DEX metadata. Empty for other venues. Absent in legacy captures.</summary>
+    [JsonProperty("tag"), JsonConverter(typeof(GateCrossExActionValueConverter))]
+    public string Tag { get; set; }
 }

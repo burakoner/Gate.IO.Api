@@ -34,4 +34,8 @@ public enum GateCrossExOrderAttribute
     /// </summary>
     [Map("SETTLEMENT")]
     Settlement = 5,
+
+    /// <summary>System-generated position adjustment.</summary>
+    [Map("REBASE")]
+    Rebase = 6,
 }

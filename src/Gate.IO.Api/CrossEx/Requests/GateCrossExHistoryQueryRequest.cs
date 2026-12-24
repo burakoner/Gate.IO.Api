@@ -33,7 +33,13 @@ public record GateCrossExHistoryQueryRequest
     public DateTime? To { get; set; }
 
     /// <summary>
-    /// Order attributes used to filter historical orders. This property is ignored by other history endpoints.
+    /// Order attributes used to filter historical orders. Do not supply this filter for trade history.
     /// </summary>
     public IEnumerable<GateCrossExOrderAttribute> Attributes { get; set; }
+
+    /// <summary>Exact platform order ID for order or trade history.</summary>
+    public long? OrderId { get; set; }
+
+    /// <summary>Exact client reference for order history. Both filters apply when OrderId is also supplied.</summary>
+    public string Text { get; set; }
 }

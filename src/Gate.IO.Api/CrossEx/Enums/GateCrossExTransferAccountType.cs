@@ -64,4 +64,12 @@ public enum GateCrossExTransferAccountType
     /// </summary>
     [Map("CROSSEX_LIGHTER")]
     CrossExLighter = 10,
+
+    /// <summary>Aster, USDT transfers with SPOT only.</summary>
+    [Map("CROSSEX_ASTER")]
+    CrossExAster = 11,
+
+    /// <summary>Prediction market balance, USDC transfers with SPOT only.</summary>
+    [Map("CROSSEX_FUND")]
+    CrossExFund = 12,
 }

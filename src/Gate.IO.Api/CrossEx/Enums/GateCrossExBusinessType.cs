@@ -22,4 +22,12 @@ public enum GateCrossExBusinessType
     /// </summary>
     [Map("MARGIN")]
     Margin = 3,
+
+    /// <summary>Stock.</summary>
+    [Map("STOCK")]
+    Stock = 4,
+
+    /// <summary>Exchange-traded fund.</summary>
+    [Map("ETF")]
+    Etf = 5,
 }
