@@ -61,7 +61,7 @@ public class GateAnnouncementsRestApiClient
         // A body is required even when every filter is omitted; SetBody also preserves {}.
         body.SetBody(request);
 
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await root.SendRequestInternal<JToken>(
             root.GetUrl("api", "4", "ann", "list_article"), HttpMethod.Post, ct,
             signed: false, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
@@ -71,14 +71,10 @@ public class GateAnnouncementsRestApiClient
                 : result.As<GateAnnouncementArticleListResponse>(null);
         try
         {
-            var token = result.Data;
-            // RawResponse's dependency path parses date-looking strings before the supplied serializer.
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-                token = serializer.Deserialize<JToken>(reader);
-            }
-            var response = token?.ToObject<GateAnnouncementArticleListResponse>(serializer);
+            var rootToken = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (rootToken == null || GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(rootToken))
+                throw new JsonSerializationException();
+            var response = rootToken.ToObject<GateAnnouncementArticleListResponse>(serializer);
             if (response != null) return result.As(response);
         }
         catch (JsonException) { }

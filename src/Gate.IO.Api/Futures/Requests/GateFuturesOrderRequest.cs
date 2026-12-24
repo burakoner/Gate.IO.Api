@@ -37,13 +37,13 @@ public record GateFuturesOrderRequest
     /// <summary>
     /// Set as &#x60;true&#x60; to close the position, with &#x60;size&#x60; set to 0
     /// </summary>
-    [JsonProperty("close", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("close", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? Close { get; set; }
 
     /// <summary>
     /// Set as &#x60;true&#x60; to be reduce-only order
     /// </summary>
-    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? ReduceOnly { get; set; }
 
     /// <summary>

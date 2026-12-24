@@ -92,6 +92,54 @@ public class SavedInstructionTests
         Assert.Null(order.StopLoss.TriggerPrice);
     }
 
+    [Theory]
+    [InlineData("""{"amount":"1,5"}""")]
+    [InlineData("""{"amount":0.1234567890123456789012345678}""")]
+    [InlineData("""{"price":5}""")]
+    [InlineData("""{"price":"1e-29"}""")]
+    [InlineData("""{"iceberg":0}""")]
+    [InlineData("""{"slippage":0.01}""")]
+    [InlineData("""{"auto_borrow":2}""")]
+    [InlineData("""{"auto_borrow":"true"}""")]
+    [InlineData("""{"auto_repay":1}""")]
+    [InlineData("""{"auto_repay":"false"}""")]
+    public void Saved_spot_orders_do_not_coerce_amounts_or_financing(string json)
+        => Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject<GateSpotOrderRequest>(json));
+
+    [Fact]
+    public void Saved_spot_order_preserves_exact_decimals_and_explicit_financing()
+    {
+        const string json = """{"currency_pair":"BTC_USDT","side":"buy","type":"limit","account":"spot","amount":"0.1234567890123456789012345678","price":"1.25","iceberg":"0","slippage":"0.01","auto_borrow":false,"auto_repay":true}""";
+        var order = JsonConvert.DeserializeObject<GateSpotOrderRequest>(json)!;
+        Assert.Equal(0.1234567890123456789012345678m, order.Amount);
+        Assert.False(order.AutoBorrow);
+        Assert.True(order.AutoRepay);
+        Assert.True(JToken.DeepEquals(JObject.Parse(json), JObject.FromObject(order)));
+    }
+
+    [Theory]
+    [InlineData(typeof(GateFuturesOrderRequest), """{"contract":"BTC_USDT","size":"1","price":"10"}""", "close", "reduce_only")]
+    [InlineData(typeof(GateFuturesBboOrderRequest), """{"contract":"BTC_USDT","size":1,"level":1,"direction":"buy"}""", "close", "reduce_only")]
+    [InlineData(typeof(GateFuturesTrailOrderRequest), """{"contract":"BTC_USDT","amount":1,"price_type":1}""", "is_gte", "reduce_only", "position_related")]
+    public void Saved_futures_flags_require_real_booleans(Type type, string json, params string[] fields)
+    {
+        foreach (var field in fields)
+        {
+            var input = JObject.Parse(json);
+            foreach (var bad in new JToken[] { 0, 2, -1, "true", "false" })
+            {
+                input[field] = bad;
+                Assert.ThrowsAny<JsonException>(() => JsonConvert.DeserializeObject(input.ToString(), type));
+            }
+            foreach (var flag in new bool?[] { null, false, true })
+            {
+                input[field] = flag;
+                var copy = JsonConvert.DeserializeObject(input.ToString(), type)!;
+                Assert.Equal(flag, (bool?)JObject.FromObject(copy)[field]);
+            }
+        }
+    }
+
     [Fact]
     public void Trail_numbers_round_trip_without_an_intermediate_double()
     {

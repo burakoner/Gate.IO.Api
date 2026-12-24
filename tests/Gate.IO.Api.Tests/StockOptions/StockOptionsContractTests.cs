@@ -398,6 +398,7 @@ public class StockOptionsContractTests
     [InlineData("""{"id":9007199254740993}""")]
     [InlineData("""{"id":1.25}""")]
     [InlineData("""{"id":"-1"}""")]
+    [InlineData("""{"id":"1\u0000"}""")]
     [InlineData("""{"id":"0"}""")]
     [InlineData("""{"id":"9223372036854775808"}""")]
     [InlineData("""{"id":"3.5"}""")]

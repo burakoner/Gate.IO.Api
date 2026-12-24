@@ -366,10 +366,10 @@ public class OtcBankDecemberTests
         using var client = Client(handler);
         Assert.True((await client.Otc.GetBankListAsync("  ", "")).Success);
         Assert.Empty(Sent(handler, "list", false).RequestUri.Query);
-        using var detailClient = Client(Handler(Success("""{"status":2,"review_version":0}""")));
+        using var detailClient = Client(Handler(Success("""{"bank_id":"9007199254740993","status":2,"review_version":0}""")));
         var detail = await detailClient.Otc.GetBankDetailAsync(Id);
         Assert.True(detail.Success);
-        Assert.Null(detail.Data.BankId);
+        Assert.Equal(Id, detail.Data.BankId);
         Assert.Equal(0, detail.Data.ReviewVersion);
         using var mutation = Client(Handler(Success("""{"status":2}""")));
         var result = await mutation.Otc.SupplementBankAsync(new() { OriginalBankId = Id, RequestId = "id" });

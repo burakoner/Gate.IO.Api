@@ -84,6 +84,10 @@ public record GateBotPortfolioDetail : GateBotResponse
     internal void ReadConfiguration(JsonSerializer serializer)
     {
         if (StrategyType is GateBotStrategyType.SpotMartingale or GateBotStrategyType.ContractMartingale)
+        {
+            if (Configuration != null && GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(Configuration))
+                throw new JsonSerializationException("Ambiguous Bot Martingale configuration");
             MartingaleConfiguration = Configuration?.ToObject<GateBotMartingaleConfiguration>(serializer);
+        }
     }
 }

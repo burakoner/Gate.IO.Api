@@ -47,15 +47,6 @@ public partial class GateOtcRestApiClient
 
     private static bool IsMerchantOrderId(string id) => Regex.IsMatch(id, @"\A[A-Za-z0-9_.-]{1,64}\z");
 
-    private static bool PositiveOrderId(JToken token, out long id)
-    {
-        id = 0;
-        if (token?.Type is not (JTokenType.Integer or JTokenType.String)) return false;
-        var value = token.ToString();
-        return value.All(c => c >= '0' && c <= '9')
-            && long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
-    }
-
     private static bool MatchesOrderDetail(JObject data, ParameterCollection query, bool stable)
     {
         if (GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)) return false;
@@ -66,7 +57,7 @@ public partial class GateOtcRestApiClient
 
         var byPlatformId = query.TryGetValue("order_id", out var requested);
         if (stable)
-            return PositiveOrderId(data["id"], out var id) && (!byPlatformId || requested is long expected && id == expected);
+            return GateOrderIdentity.TryRead(data["id"], out var id) && (!byPlatformId || requested is long expected && id == expected);
         return data["order_id"]?.Type == JTokenType.String && !string.IsNullOrWhiteSpace((string)data["order_id"])
             && (!byPlatformId || string.Equals((string)data["order_id"], requested as string, StringComparison.Ordinal));
     }
@@ -135,7 +126,7 @@ public partial class GateOtcRestApiClient
             if (envelope["data"] is JToken token && token.Type != JTokenType.Null)
             {
                 if (token is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data)
-                    || !PositiveOrderId(data["order_id"], out var id))
+                    || !GateOrderIdentity.TryRead(data["order_id"], out var id))
                     throw new JsonSerializationException();
 
                 var merchant = data["merchant_order_id"];
@@ -204,22 +195,15 @@ public partial class GateOtcRestApiClient
         body.AddEnum("content_type", request.ContentType);
         body.AddOptionalEnum("scene", request.Scene);
         // Opaque signed S3 strings must not be normalized into dates by the JSON reader.
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, "upload/pre_upload"),
             HttpMethod.Post, ct, true, bodyParameters: body, deserializer: serializer).ConfigureAwait(false);
         if (!result.Success)
             return AsSensitiveOtcFailure<GateOtcUploadPreUploadResponse>(result, serializer, "Invalid OTC pre-upload acknowledgement");
 
-        var token = result.Data;
-        if (!string.IsNullOrEmpty(result.Raw))
-        {
-            // RawResponse's dependency path parses dates before invoking the supplied serializer.
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            token = serializer.Deserialize<JToken>(reader);
-        }
-
-        if (token is not JObject envelope || envelope["code"]?.Type != JTokenType.Integer
+        var envelope = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+        if (envelope == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(envelope)
+            || envelope["code"]?.Type != JTokenType.Integer
             || !int.TryParse(envelope["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
             return result.AsError<GateOtcUploadPreUploadResponse>(new DeserializeError("Pre-upload acknowledgement requires an integer business code", null));
         if (code != 0)
@@ -227,6 +211,8 @@ public partial class GateOtcRestApiClient
                 envelope["message"]?.Type == JTokenType.String ? (string)envelope["message"] : "OTC pre-upload rejected"));
         try
         {
+            if (envelope["data"] is not JObject data || GateSensitiveEnvelopeConverter.HasUnexpectedNames(data))
+                throw new JsonSerializationException();
             var response = envelope.ToObject<GateOtcUploadPreUploadResponse>(serializer);
             return result.As(response);
         }

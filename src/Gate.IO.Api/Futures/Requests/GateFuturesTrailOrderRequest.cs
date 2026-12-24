@@ -27,7 +27,7 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Is Greater Than Or Equal.
     /// </summary>
-    [JsonProperty("is_gte", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("is_gte", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? IsGreaterThanOrEqual { get; set; }
 
     /// <summary>
@@ -45,13 +45,13 @@ public record GateFuturesTrailOrderRequest
     /// <summary>
     /// Gets or sets the Reduce Only.
     /// </summary>
-    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? ReduceOnly { get; set; }
 
     /// <summary>
     /// Gets or sets the Position Related.
     /// </summary>
-    [JsonProperty("position_related", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("position_related", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? PositionRelated { get; set; }
 
     /// <summary>

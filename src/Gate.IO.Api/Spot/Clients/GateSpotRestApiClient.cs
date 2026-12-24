@@ -1143,6 +1143,11 @@ public class GateSpotRestApiClient
             {
                 if (item is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
                     || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                    || row["succeeded"]?.Type is not (null or JTokenType.Boolean)
+                    || row["label"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                    || row["message"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                    || (bool?)row["succeeded"] == true && (!string.IsNullOrEmpty((string)row["label"])
+                        || !string.IsNullOrEmpty((string)row["message"]))
                     || row["id"] != null && !GateOrderIdentity.TryRead(row["id"], out long _)
                     || row["order_id"] != null && !GateOrderIdentity.TryRead(row["order_id"], out long _))
                     return Invalid();

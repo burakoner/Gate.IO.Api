@@ -211,8 +211,7 @@ public partial class GateOtcRestApiClient
     private async Task<RestCallResult<T>> SendBankAsync<T>(string endpoint, CancellationToken ct,
         ParameterCollection query = null, ParameterCollection body = null) where T : class
     {
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { DateParseHandling = DateParseHandling.None });
-        serializer.Converters.Add(new GateSensitiveEnvelopeConverter());
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, otc, "bank/" + endpoint),
             body == null ? HttpMethod.Get : HttpMethod.Post, ct, true, query, body, deserializer: serializer).ConfigureAwait(false);
         if (result.Request != null)
@@ -225,20 +224,16 @@ public partial class GateOtcRestApiClient
         if (!result.Success && result.Error is not ServerError)
             return AsSensitiveOtcFailure<T>(result, serializer, "Invalid OTC bank response");
 
-        var token = result.Data;
-        if (!string.IsNullOrEmpty(result.Raw))
-        {
-            using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { DateParseHandling = DateParseHandling.None };
-            token = serializer.Deserialize<JToken>(reader);
-        }
-        if (token is JObject envelope && envelope["code"]?.Type == JTokenType.Integer
+        var envelope = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+        if (envelope != null && !GateSensitiveEnvelopeConverter.HasUnexpectedNames(envelope)
+            && envelope["code"]?.Type == JTokenType.Integer
             && int.TryParse(envelope["code"].ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var code))
         {
             var message = envelope["message"]?.Type == JTokenType.String ? (string)envelope["message"] : null;
             if (code != 0)
             {
                 GateOtcBankContext context = null;
-                if (envelope["data"] is JObject details)
+                if (envelope["data"] is JObject details && !GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(details, "errors"))
                 {
                     try { context = details.ToObject<GateOtcBankContext>(serializer); }
                     catch (JsonException) { /* Malformed optional details must not hide the rejection. */ }
@@ -247,6 +242,10 @@ public partial class GateOtcRestApiClient
             }
             if (result.Success && message != null)
             {
+                // current_bank_id may refer to a replacement. Only the original bank_id confirms this lookup.
+                if (typeof(T) == typeof(GateOtcBankDetail) && (envelope["data"] is not JObject bank
+                    || bank["bank_id"]?.Type != JTokenType.String || (string)bank["bank_id"] != (string)query["bank_id"]))
+                    return result.AsError<T>(new DeserializeError("OTC bank identity not confirmed", null));
                 try { return result.As(ReadBankResult<T>(envelope, serializer)); }
                 catch (JsonException) { }
                 catch (ArgumentOutOfRangeException) { }
@@ -269,7 +268,9 @@ public partial class GateOtcRestApiClient
             envelope.Remove("data");
             return envelope.ToObject<T>(serializer);
         }
-        if (envelope["data"] is not JObject data) throw new JsonSerializationException();
+        if (envelope["data"] is not JObject data
+            || GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(data, "bank_materials", "errors"))
+            throw new JsonSerializationException();
         if (typeof(T) == typeof(GateOtcBankCreateResult))
         {
             var response = envelope.ToObject<GateOtcBankCreateResponse>(serializer);

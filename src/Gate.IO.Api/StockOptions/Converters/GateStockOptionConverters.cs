@@ -33,15 +33,6 @@ internal sealed class GateStockOptionEnumConverter<T> : JsonConverter where T : 
     }
 }
 
-internal sealed class GateStockOptionAmountConverter : GateFuturesOrderDecimalStringConverter
-{
-    public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
-    {
-        if (reader.TokenType != JsonToken.String) throw new JsonSerializationException("Expected a decimal string");
-        return base.ReadJson(reader, type, existing, serializer);
-    }
-}
-
 internal sealed class GateStockOptionOptionalAmountConverter : GateFuturesOrderDecimalStringConverter
 {
     public override object ReadJson(JsonReader reader, Type type, object existing, JsonSerializer serializer)
@@ -56,8 +47,8 @@ internal sealed class GateStockOptionIdConverter : JsonConverter<long>
 {
     public override long ReadJson(JsonReader reader, Type type, long existing, bool hasExisting, JsonSerializer serializer)
     {
-        if (reader.TokenType == JsonToken.String && long.TryParse((string)reader.Value, NumberStyles.None,
-            CultureInfo.InvariantCulture, out var id) && id > 0) return id;
+        if (reader.TokenType == JsonToken.String && reader.Value is string text && text.All(c => c >= '0' && c <= '9')
+            && long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0) return id;
         throw new JsonSerializationException("Expected a positive option order ID string");
     }
 

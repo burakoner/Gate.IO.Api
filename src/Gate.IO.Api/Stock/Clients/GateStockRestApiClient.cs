@@ -31,12 +31,8 @@ public class GateStockRestApiClient
         string endpoint, HttpMethod method, CancellationToken ct, bool signed = false,
         ParameterCollection queryParameters = null, ParameterCollection bodyParameters = null) where T : class
     {
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings
-        {
-            CheckAdditionalContent = true,
-            DateParseHandling = DateParseHandling.None,
-            Converters = { new GateSensitiveEnvelopeConverter(), new GateStockAmountConverter() },
-        });
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
+        serializer.Converters.Add(new GateStockAmountConverter());
         var result = await Root.SendRequestInternal<JToken>(Root.GetUrl(Api, V4, Stock, endpoint), method, ct,
             signed, queryParameters, bodyParameters, Headers(endpoint), deserializer: serializer).ConfigureAwait(false);
         if (bodyParameters != null && result.Request != null) result.Request.Body = "[stock instruction omitted]";
@@ -45,33 +41,30 @@ public class GateStockRestApiClient
 
         try
         {
-            var token = result.Data;
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
-                token = serializer.Deserialize<JToken>(reader);
-            }
-
-            if (token is not JObject root || root["label"]?.Type is not (null or JTokenType.String)) return Invalid();
+            var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (root == null || root["label"]?.Type is not (null or JTokenType.String)) return Invalid();
             var label = (string)root["label"];
             if (!string.IsNullOrEmpty(label))
                 return result.AsError<T>(new ServerError(0, root["message"]?.Type == JTokenType.String
                     ? (string)root["message"] : label, label));
-            if (root["data"] is not JObject data || root["timestamp"]?.Type is not (null or JTokenType.Integer)
-                || root.Descendants().OfType<JProperty>().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
+            if (root["data"] is not JObject data || (root["timestamp"] != null && !NonNegativeInteger(root["timestamp"]))
+                || GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(root))
                 return Invalid();
 
-            if (method == HttpMethod.Post)
+            if (method != HttpMethod.Get)
             {
-                // Only data and timestamp are documented on placement success. A conflicting
-                // top-level acknowledgement must not be hidden by an otherwise valid data.id.
-                if (root.Properties().Any(p => p.Name is not ("data" or "timestamp"))
-                    || data.Count != 1 || data["id"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)data["id"]))
+                if (root.Properties().Any(p => p.Name is not ("data" or "timestamp"))) return Invalid();
+                // Financing acknowledges the setting with {}, not the resulting state or an order ID.
+                if (endpoint == "users/margin-feature"
+                    ? data.HasValues
+                    : data.Count != 1 || data["id"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string)data["id"]))
                     return Invalid();
             }
             else
             {
-                if (data["list"] is not JArray list || list.Any(x => x is not JObject { HasValues: true }))
+                if (data["list"] is not JArray list || list.Any(x => x is not JObject { HasValues: true })
+                    || data["total"] != null && !NonNegativeInteger(data["total"])
+                    || data["total_page"] != null && !NonNegativeInteger(data["total_page"]))
                     return Invalid();
                 if (endpoint == "orders" && list.Any(row => row["order_id"]?.Type != JTokenType.String
                     || string.IsNullOrWhiteSpace((string)row["order_id"])))
@@ -86,6 +79,9 @@ public class GateStockRestApiClient
         catch (JsonException) { return Invalid(); }
         catch (OverflowException) { return Invalid(); }
     }
+
+    private static bool NonNegativeInteger(JToken token) => token.Type == JTokenType.Integer
+        && long.TryParse(token.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out long _);
 
     private async Task<RestCallResult<T>> SendDataRequestAsync<T>(
         string endpoint,
@@ -110,8 +106,6 @@ public class GateStockRestApiClient
         if (!string.IsNullOrEmpty(result.Data?.Label))
             return result.AsError<T>(new ServerError(result.Data.Message ?? result.Data.Label, result.Data.Label));
         var data = result.Data?.Data;
-        if (data == null && endpoint is "users/margin-feature" or "users/balance-records")
-            return result.AsError<T>(new DeserializeError("Missing stock result data", null));
         if (data == null && typeof(T) == typeof(object))
             data = (T)(object)new object();
 
@@ -169,7 +163,7 @@ public class GateStockRestApiClient
 
     /// <summary>Explicitly enable or disable margin financing. No borrowing or order is placed by this method.</summary>
     public Task<RestCallResult<JObject>> SetMarginFeatureAsync(bool enabled, CancellationToken ct = default)
-        => SendDataRequestAsync<JObject>("users/margin-feature", HttpMethod.Put, ct, true,
+        => SendTradingRequestAsync<JObject>("users/margin-feature", HttpMethod.Put, ct, true,
             bodyParameters: new ParameterCollection { { "margin_feature", enabled } });
 
     /// <summary>Read executions for one order. The server caps page size at 100.</summary>
@@ -201,7 +195,7 @@ public class GateStockRestApiClient
         parameters.AddOptional("include_detail", request.IncludeDetail?.ToString().ToLowerInvariant());
         parameters.AddOptional("page", request.Page);
         parameters.AddOptional("page_size", request.PageSize);
-        return SendDataRequestAsync<GateStockPage<GateStockBalanceRecord>>("users/balance-records", HttpMethod.Get, ct, true, parameters);
+        return SendTradingRequestAsync<GateStockPage<GateStockBalanceRecord>>("users/balance-records", HttpMethod.Get, ct, true, parameters);
     }
 
     /// <summary>

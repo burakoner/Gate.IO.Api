@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 32, CR-08 to CR-10 and review of turns 29–32)
+  - [REST response checks](README.md#validating-rest-responses): reject ambiguous responses, missing Stock ledger or execution lists and conflicting financing or option acknowledgements. Unverified OTC bank and option detail reads return no typed data.
+  - [Saved instruction migration](README.md#reading-saved-instructions-safely): use decimal strings for Spot order amounts and real booleans for Spot financing and Futures flags. Previously coerced records now fail. Spot batch amendments also reject malformed or contradictory item success.
+  - Release build clean; 3,159 offline tests passed. No public signature or version change. [Four release findings remain](EXECUTION_PLAN.md#remaining-release-work), including a new Spot preflight issue.
+
 - Unreleased - 24 December 2026 (development turn 31, CR-04 and CR-11)
   - [Order identity checks](README.md#checking-order-identity) cover Spot (including batch amendments), standard and trailing Futures, regular and prediction CrossEx, Stock executions and TradFi. Failed writes can include reconciliation data; do not retry automatically.
   - Use a numeric target when replacing Futures client text and a single target for trail cancellation. TradFi submissions require a positive queue task ID. No public signature or version changes.

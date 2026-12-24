@@ -26,6 +26,11 @@ internal sealed class GateSensitiveEnvelopeConverter : JsonConverter
     internal static bool HasUnexpectedNames(JObject value) => value.Properties().Any(p =>
         p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal));
 
+    // Check structured Gate fields, but not keys in caller-defined dictionaries.
+    internal static bool HasUnexpectedNestedNames(JContainer root, params string[] dictionaryFields) =>
+        root.DescendantsAndSelf().OfType<JObject>().Any(obj =>
+            !(obj.Parent is JProperty parent && dictionaryFields.Contains(parent.Name)) && HasUnexpectedNames(obj));
+
     public override bool CanConvert(Type objectType) => objectType == typeof(JToken);
     public override bool CanWrite => false;
 

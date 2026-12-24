@@ -267,12 +267,7 @@ public class GateStockOptionsRestApiClient
             body.SetBody(instruction);
         }
 
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings
-        {
-            DateParseHandling = DateParseHandling.None,
-            CheckAdditionalContent = true,
-            Converters = { new GateSensitiveEnvelopeConverter() },
-        });
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
         var result = await _client.SendRequestInternal<JToken>(_client.GetUrl("api", "4", "stock_options", path),
             method, ct, signed, query, body, deserializer: serializer).ConfigureAwait(false);
         if (body != null && result.Request != null) result.Request.Body = "[stock option instruction omitted]";
@@ -282,26 +277,22 @@ public class GateStockOptionsRestApiClient
 
         try
         {
-            var token = result.Data;
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
-                token = serializer.Deserialize<JToken>(reader);
-            }
-            if (token is not JObject root || root["label"]?.Type != JTokenType.String) return Invalid();
+            var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (root == null || root["label"]?.Type != JTokenType.String) return Invalid();
             var label = (string)root["label"];
             if (label != "")
                 return result.AsError<GateStockOptionResponse<T>>(new ServerError(0,
                     root["message"]?.Type == JTokenType.String ? (string)root["message"] : label, label));
 
             if (root["data"] is not JObject { HasValues: true } data || root["timestamp"]?.Type != JTokenType.Integer
-                || root.Descendants().OfType<JProperty>().Any(p => p.Name.Any(char.IsUpper) || p.Name.StartsWith("$", StringComparison.Ordinal)))
+                || GateSensitiveEnvelopeConverter.HasUnexpectedNestedNames(root))
                 return Invalid();
 
             // Each write has exactly one acknowledgement: id, order_id or success.
             // Reject contradictory IDs, extra success flags and case aliases before Json.NET binds them.
             if (method != HttpMethod.Get)
             {
+                if (root.Properties().Any(p => p.Name is not ("label" or "timestamp" or "data"))) return Invalid();
                 var field = typeof(T) == typeof(GateStockOptionOrderResult) ? "id"
                     : typeof(T) == typeof(GateStockOptionCloseResult) ? "order_id" : "success";
                 if (data.Count != 1 || data[field] == null) return Invalid();
@@ -314,8 +305,7 @@ public class GateStockOptionsRestApiClient
                     new ServerError("Gate did not confirm the cancellation request"));
             if (expectedId.HasValue && (value is GateStockOptionOrderResult action && action.Id != expectedId
                 || value is GateStockOptionOrderDetail detail && detail.OrderId != expectedId))
-                return new RestCallResult<GateStockOptionResponse<T>>(result.Request, result.Response, response, result.Raw,
-                    new DeserializeError("Returned stock option order ID differs from request; reconcile before retrying", null));
+                return GateOrderIdentity.Mismatch(result.As(response), method);
             return Valid(value) ? result.As(response) : Invalid();
         }
         catch (JsonException) { return Invalid(); }

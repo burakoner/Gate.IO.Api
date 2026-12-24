@@ -92,24 +92,26 @@ public partial class GateCrossExRestApiClient
     public async Task<RestCallResult<List<GateCrossExOpenCapacity>>> GetOpenCapacityAsync(CancellationToken ct = default)
     {
         // Gate uses a JSON number here rather than a decimal string. Avoid a Double round trip.
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings { FloatParseHandling = FloatParseHandling.Decimal });
-        var result = await _.SendRequestInternal<List<GateCrossExOpenCapacity>>(_.GetUrl(api, v4, crossex, "rule/open_capacity"),
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
+        serializer.FloatParseHandling = FloatParseHandling.Decimal;
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, crossex, "rule/open_capacity"),
             HttpMethod.Get, ct, false, deserializer: serializer).ConfigureAwait(false);
-        if (!result.Success) return result;
+        RestCallResult<List<GateCrossExOpenCapacity>> Invalid() =>
+            result.AsError<List<GateCrossExOpenCapacity>>(new DeserializeError("Invalid CrossEx opening capacity", null));
+        if (!result.Success) return result.Error is DeserializeError ? Invalid() : result.As<List<GateCrossExOpenCapacity>>(null);
         try
         {
-            var rows = result.Data;
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw)) { FloatParseHandling = FloatParseHandling.Decimal };
-                rows = serializer.Deserialize<List<GateCrossExOpenCapacity>>(reader);
-            }
-            if (rows != null && rows.All(x => !string.IsNullOrWhiteSpace(x?.Symbol)
+            if (GateSensitiveEnvelopeConverter.ReadToken(result, serializer) is not JArray items
+                || items.Any(item => item is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
+                    || row["available_to_open_notional"]?.Type is not (JTokenType.Integer or JTokenType.Float)))
+                return Invalid();
+            var rows = items.ToObject<List<GateCrossExOpenCapacity>>(serializer);
+            if (rows.All(x => !string.IsNullOrWhiteSpace(x.Symbol)
                 && x.PositionSide is GateCrossExPositionSide.Long or GateCrossExPositionSide.Short && x.AvailableToOpenNotional >= 0))
                 return result.As(rows);
         }
         catch (JsonException) { }
-        return result.AsError<List<GateCrossExOpenCapacity>>(new DeserializeError("Invalid CrossEx opening capacity", null));
+        return Invalid();
     }
 
     /// <summary>List equity positions. Prices and PnL are in the listing currency, not USDT.</summary>
@@ -884,12 +886,12 @@ public partial class GateCrossExRestApiClient
         try
         {
             var token = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
-            if (token == null) throw new JsonSerializationException();
+            if (token == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(token))
+                throw new JsonSerializationException();
             if (typeof(T) == typeof(GateCrossExOrderActionResult) || typeof(T) == typeof(GateCrossExOrder)
                 || typeof(T) == typeof(GateCrossExPredictionOrder))
             {
-                if (GateSensitiveEnvelopeConverter.HasUnexpectedNames(token)
-                    || token["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
+                if (token["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
                     || (typeof(T) == typeof(GateCrossExOrder) && token["client_order_id"] != null)
                     || (typeof(T) == typeof(GateCrossExPredictionOrder)
                         ? !GateOrderIdentity.TryRead(token["order_id"], out long _)

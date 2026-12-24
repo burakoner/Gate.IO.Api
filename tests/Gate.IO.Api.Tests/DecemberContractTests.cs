@@ -114,7 +114,16 @@ public class DecemberContractTests
     [Fact]
     public async Task Stock_signs_the_exact_margin_choice_deals_and_ledger_filters()
     {
-        var handler = Handler("""{"data":{"list":[{"order_id":"9007199254740993","change":"-0.00001","quantity":"0.02"}]}}""");
+        var handler = new RecordingHttpMessageHandler(request => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(request.RequestUri.AbsolutePath switch
+            {
+                "/api/v4/stock/users/margin-feature" => """{"data":{},"timestamp":1783411200000}""",
+                "/api/v4/stock/orders/deals" => """{"data":{"list":[{"order_id":"9007199254740993","quantity":"0.02"}]}}""",
+                "/api/v4/stock/users/balance-records" => """{"data":{"list":[{"change":"-0.00001"}]}}""",
+                _ => throw new InvalidOperationException()
+            }, Encoding.UTF8, "application/json")
+        });
         using var client = Client(handler);
         Assert.True((await client.Stock.SetMarginFeatureAsync(false)).Success);
         var deal = Assert.Single((await client.Stock.GetOrderDealsAsync(9007199254740993, 1, 100)).Data.List);

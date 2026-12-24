@@ -25,11 +25,11 @@ public record GateFuturesBboOrderRequest
     public long? Iceberg { get; set; }
 
     /// <summary>Full close; requires size zero.</summary>
-    [JsonProperty("close", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("close", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? Close { get; set; }
 
     /// <summary>Only reduce a position.</summary>
-    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("reduce_only", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionBooleanConverter))]
     public bool? ReduceOnly { get; set; }
 
     /// <summary>Time in force.</summary>

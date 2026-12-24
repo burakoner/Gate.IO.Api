@@ -24,6 +24,26 @@ public class CrossExRetrospectiveTests
     }
 
     [Theory]
+    [InlineData("transfer", "Tx_Id")]
+    [InlineData("quote", "Quote_Id")]
+    [InlineData("mode", "Margin_Mode")]
+    public async Task Action_fields_cannot_be_replaced_by_a_case_alias(string kind, string alias)
+    {
+        var json = kind == "mode" ? new JObject { ["symbol"] = Symbol, ["margin_mode"] = "CROSS" } : Seed(kind);
+        json[alias] = "other";
+        var body = json.ToString();
+        foreach (var raw in new[] { true, false })
+        {
+            var handler = Handler(body);
+            using var client = Client(handler, raw);
+            if (kind == "transfer") AssertInvalid(await client.CrossEx.TransferAsync(Transfer()), body, raw, "other");
+            else if (kind == "quote") AssertInvalid(await client.CrossEx.GetConvertQuoteAsync(Quote()), body, raw, "other");
+            else AssertInvalid(await client.CrossEx.GetMarginModeAsync(Symbol), body, raw, "other");
+            Assert.Single(handler.Requests);
+        }
+    }
+
+    [Theory]
     [MemberData(nameof(RawStrings))]
     public async Task Action_and_quote_strings_remain_exact_in_HTTP_and_saved_JSON(string kind, string field, bool raw)
     {

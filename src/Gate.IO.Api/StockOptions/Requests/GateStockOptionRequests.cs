@@ -22,11 +22,11 @@ public sealed record GateStockOptionOrderRequest
     public GateStockOptionTimeInForce TimeInForce { get; set; }
 
     /// <summary>Required for limit orders; omit for market orders.</summary>
-    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal? Price { get; set; }
 
     /// <summary>Positive contract quantity as a decimal string.</summary>
-    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal Quantity { get; set; }
 
     /// <summary>Optional client identifier; omitted when blank.</summary>
@@ -44,7 +44,7 @@ public sealed record GateStockOptionClosePositionRequest
     public string Symbol { get; set; }
 
     /// <summary>Positive contract quantity as a decimal string.</summary>
-    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal Quantity { get; set; }
 
     /// <summary>Select limit or market explicitly.</summary>
@@ -52,7 +52,7 @@ public sealed record GateStockOptionClosePositionRequest
     public GateStockOptionOrderType OrderType { get; set; }
 
     /// <summary>Required for limit orders; omit for market orders.</summary>
-    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal? Price { get; set; }
 
     /// <summary>Optional client identifier; omitted when blank.</summary>
@@ -66,11 +66,11 @@ public sealed record GateStockOptionClosePositionRequest
 public sealed record GateStockOptionOrderUpdateRequest
 {
     /// <summary>New positive limit price.</summary>
-    [JsonProperty("price", Required = Required.Always), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("price", Required = Required.Always), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal Price { get; set; }
 
     /// <summary>New total, including previously filled quantity.</summary>
-    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateStockOptionAmountConverter))]
+    [JsonProperty("quantity", Required = Required.Always), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal Quantity { get; set; }
 }
 

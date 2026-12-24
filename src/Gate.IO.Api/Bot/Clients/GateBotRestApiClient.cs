@@ -225,12 +225,9 @@ public class GateBotRestApiClient
         ParameterCollection bodyParameters = null) where T : GateBotResponse
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
-        var serializer = JsonSerializer.Create(new JsonSerializerSettings
-        {
-            DateParseHandling = DateParseHandling.None,
-            FloatParseHandling = FloatParseHandling.Decimal,
-            Converters = { new GateBotStringConverter(), new GateSensitiveEnvelopeConverter() },
-        });
+        var serializer = GateSensitiveEnvelopeConverter.CreateSerializer();
+        serializer.FloatParseHandling = FloatParseHandling.Decimal;
+        serializer.Converters.Add(new GateBotStringConverter());
         var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, bot, endpoint), method,
             ct, true, queryParameters, bodyParameters, CreateHeaders(request), deserializer: serializer).ConfigureAwait(false);
         RestCallResult<T> Invalid() => result.AsError<T>(new DeserializeError("Invalid or incomplete Bot response", null));
@@ -239,14 +236,9 @@ public class GateBotRestApiClient
         GateBotBusinessError error = null;
         try
         {
-            var root = result.Data as JObject;
-            if (!string.IsNullOrEmpty(result.Raw))
-            {
-                // RawResponse may already have converted opaque text to DateTime.
-                using var reader = new JsonTextReader(new System.IO.StringReader(result.Raw));
-                root = serializer.Deserialize<JToken>(reader) as JObject;
-            }
-            if (root?["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
+            var root = GateSensitiveEnvelopeConverter.ReadObject(result, serializer);
+            if (root == null || GateSensitiveEnvelopeConverter.HasUnexpectedNames(root)
+                || root["code"]?.Type != JTokenType.Integer || !int.TryParse(root["code"].ToString(), out var code))
                 return Invalid();
 
             string Text(string key) => root[key]?.Type == JTokenType.String ? (string)root[key] : null;
@@ -260,7 +252,12 @@ public class GateBotRestApiClient
                 return Invalid();
 
             if (error != null && method != HttpMethod.Post) return result.AsError<T>(error);
-            var data = (root["data"] as JObject)?.ToObject<T>(serializer);
+            if (root["data"] is not JObject payload
+                || payload.DescendantsAndSelf().OfType<JObject>().Any(obj =>
+                    GateSensitiveEnvelopeConverter.HasUnexpectedNames(obj)
+                    && !obj.Ancestors().OfType<JProperty>().Any(p => p.Name is "configuration" or "strategy_params_preview")))
+                return error != null ? result.AsError<T>(error) : Invalid();
+            var data = payload.ToObject<T>(serializer);
             if (data == null) return error != null ? result.AsError<T>(error) : Invalid();
 
             if (data is GateBotPortfolioDetail detail) detail.ReadConfiguration(serializer);
