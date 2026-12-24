@@ -482,30 +482,80 @@ public class GateSpotRestApiClient
     /// Create a batch of orders. All items must pass the same placement checks as single orders before submission.
     /// 
     /// Batch orders requirements:
-    /// custom order field text is required
+    /// A distinct custom order ID (text) is required for every placement in the batch.
     /// At most 4 currency pairs, maximum 10 orders each, are allowed in one request
     /// No mixture of spot orders and margin orders, i.e. account must be identical for all orders
     /// </summary>
-    /// <param name="requests">Request Objects</param>
+    /// <param name="requests">Orders to submit together.</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
-    /// <exception cref="ArgumentException"></exception>
+    /// <returns>Rows in server order. Success confirms correlation, not acceptance of every item.
+    /// Check each Succeeded flag. On failure, reconcile any returned rows before retrying.</returns>
+    /// <exception cref="ArgumentException">Invalid batch; no request is sent.</exception>
     public Task<RestCallResult<List<GateSpotBatchOrder>>> PlaceOrdersAsync(IEnumerable<GateSpotOrderRequest> requests, CancellationToken ct = default)
     {
         if (requests == null) throw new ArgumentNullException(nameof(requests));
-        var orders = requests.Take(41).ToList();
+        var orders = requests.Take(41).Select(o => o == null ? null : o with { }).ToList();
         if (orders.Count == 0) throw new ArgumentException("At least one order is required.", nameof(requests));
         if (orders.Select(x => x?.Account).Distinct().Count() != 1)
             throw new ArgumentException("All batch orders must use the same account type.", nameof(requests));
         var markets = orders.GroupBy(x => x?.Symbol).ToList();
         if (markets.Count > 4 || markets.Any(x => x.Count() > 10))
             throw new ArgumentException("A batch supports at most four currency pairs and ten orders per pair.", nameof(requests));
-        foreach (var request in orders) ValidateOrderRequest(request, batch: true);
+        var pending = new Dictionary<string, GateSpotOrderRequest>(StringComparer.Ordinal);
+        foreach (var order in orders)
+        {
+            ValidateOrderRequest(order, batch: true);
+            if (pending.ContainsKey(order.ClientOrderId))
+                throw new ArgumentException("Each order in a batch must have a unique custom order ID.", nameof(requests));
+            pending.Add(order.ClientOrderId, order);
+        }
+        return SendBatchPlacementAsync(orders, pending, ct);
+    }
 
+    private async Task<RestCallResult<List<GateSpotBatchOrder>>> SendBatchPlacementAsync(
+        List<GateSpotOrderRequest> orders, Dictionary<string, GateSpotOrderRequest> pending, CancellationToken ct)
+    {
         var parameters = new ParameterCollection();
         parameters.SetBody(orders);
+        var serializer = GateOrderIdentity.CreateSerializer();
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, spot, "batch_orders"),
+            HttpMethod.Post, ct, true, bodyParameters: parameters, deserializer: serializer).ConfigureAwait(false);
+        if (!result.Success && result.Error is not DeserializeError) return result.As<List<GateSpotBatchOrder>>(null);
+        try
+        {
+            if (!result.Success || GateSensitiveEnvelopeConverter.ReadToken(result, serializer) is not JArray rows)
+                return InvalidPlacement<List<GateSpotBatchOrder>>(result);
 
-        return _.SendRequestInternal<List<GateSpotBatchOrder>>(_.GetUrl(api, v4, spot, "batch_orders"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+            var matched = rows.Count == pending.Count;
+            var seen = new HashSet<long>();
+            foreach (var item in rows)
+            {
+                if (item is not JObject row || !ValidPlacementRow(row) || !ValidBatchRow(row)
+                    || row["succeeded"]?.Type != JTokenType.Boolean)
+                    return InvalidPlacement<List<GateSpotBatchOrder>>(result);
+
+                var id = (long?)row["id"];
+                var orderId = (long?)row["order_id"];
+                if ((id.HasValue && orderId.HasValue && id != orderId)
+                    || ((bool)row["succeeded"] && (id ?? orderId) == null))
+                    return InvalidPlacement<List<GateSpotBatchOrder>>(result);
+
+                var text = (string)row["text"];
+                if (text == null || !pending.TryGetValue(text, out var order) || !MatchesPlacement(row, order))
+                    matched = false;
+                else
+                    pending.Remove(text);
+                if ((id ?? orderId) is long number && !seen.Add(number)) matched = false;
+                GateOrderIdentity.PrepareTimestamps(row);
+            }
+
+            var response = result.As(rows.ToObject<List<GateSpotBatchOrder>>(serializer));
+            return matched ? response : GateOrderIdentity.Mismatch(response, HttpMethod.Post);
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
+        {
+            return InvalidPlacement<List<GateSpotBatchOrder>>(result);
+        }
     }
 
     /// <summary>
@@ -595,7 +645,7 @@ public class GateSpotRestApiClient
     /// <param name="actionMode">Processing Mode</param>
     /// <param name="slippage">Maximum accepted slippage ratio for Spot market orders</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>A verified acknowledgement is not proof of execution. On mismatch, reconcile the returned order before retrying.</returns>
     public Task<RestCallResult<GateSpotOrder>> PlaceOrderAsync(
         string symbol,
         GateSpotAccountType account,
@@ -642,10 +692,12 @@ public class GateSpotRestApiClient
     /// <param name="request">Select an account, type, side and positive amount. Limit orders require a positive price.
     /// Market orders reject price and TP/SL settings.</param>
     /// <param name="ct">Cancellation Token</param>
-    /// <returns></returns>
+    /// <returns>A verified acknowledgement is not proof of execution. On mismatch, reconcile the returned order before retrying.</returns>
     /// <exception cref="ArgumentException">Invalid order; no request is sent.</exception>
     public Task<RestCallResult<GateSpotOrder>> PlaceOrderAsync(GateSpotOrderRequest request, CancellationToken ct = default)
     {
+        // Compare the response with the submitted values, not later changes to the caller's DTO.
+        request = request == null ? null : request with { };
         ValidateOrderRequest(request);
 
         var parameters = new ParameterCollection()
@@ -671,8 +723,73 @@ public class GateSpotRestApiClient
         parameters.AddOptional("use_earn", request.UseEarn);
         parameters.AddOptional("rpi_taker_access", request.RpiTakerAccess);
 
-        return _.SendRequestInternal<GateSpotOrder>(_.GetUrl(api, v4, spot, "orders"), HttpMethod.Post, ct, true, bodyParameters: parameters);
+        return SendPlacementAsync(request, parameters, ct);
     }
+
+    private async Task<RestCallResult<GateSpotOrder>> SendPlacementAsync(
+        GateSpotOrderRequest order, ParameterCollection parameters, CancellationToken ct)
+    {
+        var serializer = GateOrderIdentity.CreateSerializer();
+        var result = await _.SendRequestInternal<JToken>(_.GetUrl(api, v4, spot, "orders"), HttpMethod.Post, ct,
+            true, bodyParameters: parameters, deserializer: serializer).ConfigureAwait(false);
+        if (!result.Success && result.Error is not DeserializeError) return result.As<GateSpotOrder>(null);
+        try
+        {
+            if (!result.Success || GateSensitiveEnvelopeConverter.ReadObject(result, serializer) is not JObject row
+                || !ValidPlacementRow(row)
+                || !GateOrderIdentity.TryRead(row["id"], out long _)
+                || row["order_id"] != null || row["succeeded"] != null || row["label"] != null || row["message"] != null)
+                return InvalidPlacement<GateSpotOrder>(result);
+
+            GateOrderIdentity.PrepareTimestamps(row);
+            var response = result.As(row.ToObject<GateSpotOrder>(serializer));
+            var matches = string.IsNullOrEmpty(order.ClientOrderId) || order.ClientOrderId == response.Data.ClientOrderId;
+            return matches && MatchesPlacement(row, order) ? response : GateOrderIdentity.Mismatch(response, HttpMethod.Post);
+        }
+        catch (Exception ex) when (ex is JsonException or FormatException or OverflowException or ArgumentException or InvalidCastException)
+        {
+            return InvalidPlacement<GateSpotOrder>(result);
+        }
+    }
+
+    private static RestCallResult<T> InvalidPlacement<T>(RestCallResult<JToken> result) where T : class
+        => result.AsError<T>(new DeserializeError("Invalid Spot placement response; reconcile before retrying", null));
+
+    private static bool ValidPlacementRow(JObject row)
+        => !GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
+            && !row.Properties().Any(p => p.Name.Any(char.IsControl))
+            && row["text"]?.Type is null or JTokenType.String or JTokenType.Null
+            && row["trade_quote"]?.Type is null or JTokenType.String or JTokenType.Null
+            && row["success"] == null && row["code"] == null && row["error"] == null && row["data"] == null
+            && ValidPlacementNumber(row["amount"]) && ValidPlacementNumber(row["price"], optional: true);
+
+    // Json.NET would accept thousands separators and round over-precise strings during binding.
+    private static bool ValidPlacementNumber(JToken token, bool optional = false)
+    {
+        if (token == null) return true; // Reduced acknowledgements can omit order fields.
+        if (token.Type == JTokenType.Null) return optional;
+        if (token.Type != JTokenType.String) return false;
+        var text = (string)token;
+        return (optional && text == "") || GateFuturesOrderDecimalStringConverter.TryParseExact(text, out decimal _);
+    }
+
+    // ACK can omit order details. Never infer a match from CLR enum defaults.
+    private static bool MatchesPlacement(JObject row, GateSpotOrderRequest order)
+    {
+        bool Matches(string name, string value) => row[name] == null
+            || row[name].Type == JTokenType.String && (string)row[name] == value;
+        return Matches("currency_pair", order.Symbol) && Matches("side", MapConverter.GetString(order.Side))
+            && Matches("type", MapConverter.GetString(order.Type)) && Matches("account", MapConverter.GetString(order.Account))
+            && (order.TradeQuote == null || Matches("trade_quote", order.TradeQuote));
+    }
+
+    private static bool ValidBatchRow(JObject row)
+        => row["succeeded"]?.Type is null or JTokenType.Boolean
+            && row["label"]?.Type is null or JTokenType.String or JTokenType.Null
+            && row["message"]?.Type is null or JTokenType.String or JTokenType.Null
+            && ((bool?)row["succeeded"] != true || string.IsNullOrEmpty((string)row["label"]) && string.IsNullOrEmpty((string)row["message"]))
+            && (row["id"] == null || GateOrderIdentity.TryRead(row["id"], out long _))
+            && (row["order_id"] == null || GateOrderIdentity.TryRead(row["order_id"], out long _));
 
     /// <summary>
     /// List orders
@@ -1180,13 +1297,7 @@ public class GateSpotRestApiClient
             {
                 if (item is not JObject row || GateSensitiveEnvelopeConverter.HasUnexpectedNames(row)
                     || row["text"]?.Type is not (null or JTokenType.String or JTokenType.Null)
-                    || row["succeeded"]?.Type is not (null or JTokenType.Boolean)
-                    || row["label"]?.Type is not (null or JTokenType.String or JTokenType.Null)
-                    || row["message"]?.Type is not (null or JTokenType.String or JTokenType.Null)
-                    || (bool?)row["succeeded"] == true && (!string.IsNullOrEmpty((string)row["label"])
-                        || !string.IsNullOrEmpty((string)row["message"]))
-                    || row["id"] != null && !GateOrderIdentity.TryRead(row["id"], out long _)
-                    || row["order_id"] != null && !GateOrderIdentity.TryRead(row["order_id"], out long _))
+                    || !ValidBatchRow(row))
                     return Invalid();
                 GateOrderIdentity.PrepareTimestamps(row);
             }

@@ -15,8 +15,8 @@ public class SpotRequestConstructionTests
     public async Task Single_and_batch_orders_preserve_actual_quote_and_optional_omission(string? quote, bool market)
     {
         var handler = new RecordingHttpMessageHandler(request => request.RequestUri!.AbsolutePath.EndsWith("batch_orders", StringComparison.Ordinal)
-            ? JsonResponse(JsonFixture.Read("Docs/Spot/batch_orders.success.json"))
-            : JsonResponse(JsonFixture.Read("Docs/Spot/order.success.json"), System.Net.HttpStatusCode.Created));
+            ? JsonResponse("""[{"id":"1","text":"t-quote","succeeded":true}]""")
+            : JsonResponse("""{"id":"2","text":"t-quote"}""", System.Net.HttpStatusCode.Created));
         var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
         var order = new GateSpotOrderRequest
@@ -271,7 +271,8 @@ public class SpotRequestConstructionTests
     [Fact]
     public async Task Batch_boundary_orders_are_enumerated_once_and_sent_unchanged()
     {
-        var handler = new RecordingHttpMessageHandler(_ => JsonResponse("[]"));
+        var rows = Enumerable.Range(0, 40).Select(i => new { id = i + 1, text = $"t-{i / 10}-{i % 10}", succeeded = true });
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(JsonConvert.SerializeObject(rows)));
         var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
         var enumerations = 0;
@@ -395,7 +396,7 @@ public class SpotRequestConstructionTests
     [Fact]
     public async Task Signed_spot_order_request_serializes_mapped_body()
     {
-        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(JsonFixture.Read("Docs/Spot/order.success.json")));
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse("""{"id":"1","text":"t-test"}""", System.Net.HttpStatusCode.Created));
         var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
 
@@ -447,7 +448,7 @@ public class SpotRequestConstructionTests
     [Fact]
     public async Task Signed_spot_batch_order_request_serializes_tpsl_and_accepts_limit_fok()
     {
-        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(JsonFixture.Read("Docs/Spot/batch_orders.success.json")));
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse("""[{"id":"1","text":"t-batch","succeeded":true}]"""));
         var client = CreateClient(handler);
         client.SetApiCredentials("key", "secret");
 

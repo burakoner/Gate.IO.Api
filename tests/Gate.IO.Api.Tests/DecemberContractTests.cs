@@ -68,7 +68,7 @@ public class DecemberContractTests
     [Fact]
     public async Task Spot_financing_and_rpi_are_opt_in_and_patch_uses_one_symbol_location()
     {
-        var handler = Handler("""{"id":"9007199254740993"}""");
+        var handler = Handler("""{"id":"9007199254740993","text":"t-test"}""");
         using var client = Client(handler);
         var order = new GateSpotOrderRequest
         {

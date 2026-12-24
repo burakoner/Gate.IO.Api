@@ -111,7 +111,7 @@ The reviewed Bot, OTC bank and pre-upload, announcement and CrossEx capacity rea
 
 ### Checking order identity
 
-Check `Success` first. An unverified read returns no typed `Data`. A failed change or cancellation can still carry a different order ID or batch rows in `Data` for reconciliation. **Do not replay the request on that basis.** Check the original target and any returned IDs against order history. The client does not retry. Matching an ID alone does not establish execution or final cancellation.
+Check `Success` first. An unverified read returns no typed `Data`. A failed placement, change or cancellation can still carry a different order ID or batch rows in `Data` for reconciliation. **Do not replay the request on that basis.** Check the original target and any returned IDs against order history. The client does not retry. Matching an ID alone does not establish execution or final cancellation.
 
 - Spot and standard Futures single-order reads, changes and cancellations require a positive returned ID and a match on the requested ID or exact client text. If a reduced response omits the identifying field, the result is unconfirmed. To change Futures `text`, target the numeric order ID. Futures trail cancellation takes exactly one of `OrderId` and `ClientOrderId`.
 - [Spot batch amendments](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-modification-of-orders) are documented to return rows in request order. The client also matches each target once by identity, without reordering the response. If present, `succeeded` must be boolean; `true` cannot accompany an error label or message. Missing, extra, repeated, conflicting or unmatched rows fail the call. Even on success inspect each row's `Succeeded` and error fields.
@@ -224,11 +224,17 @@ The shared `GateSpotPovOrder` model retains its public types and all 16 current 
 
 ## Spot order placement
 
-For [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders) placement, supply a symbol, side, account, order type and positive amount. The client requires explicit account and type even where Gate offers defaults. Invalid requests throw `ArgumentException` before HTTP. A single invalid item blocks the entire batch; supply a valid `t-` client reference for every item.
+For [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders) placement, supply a symbol, side, account, order type and positive amount. The client requires explicit account and type even where Gate offers defaults. Invalid requests throw `ArgumentException` before HTTP. A single invalid item blocks the entire batch; supply a distinct, valid `t-` client reference for every item. Duplicate references are rejected before submission, even across markets.
 
 - Limit: supply a positive price. Each TP/SL object needs at least one exact, positive decimal string (`trigger_price`, `order_price` or both). For a buy, take-profit triggers must be above the limit and stop-loss triggers below it. Reverse those rules for a sell. Empty `{}` is for cancellation on amendment only.
 - Market: omit price (even zero is rejected) and TP/SL. If selecting a time in force, use IOC or FOK. RPI taker access is single-order only and requires effective IOC or FOK.
-- **Open response issue ([CR-14](EXECUTION_PLAN.md#remaining-release-work)):** an empty single acknowledgement or malformed batch success flag can appear successful. Reconcile each submitted order against its identity, status and errors. Do not automatically resubmit an uncertain order.
+
+### Spot placement acknowledgements
+
+- Single: ACK, RESULT and FULL require a positive `OrderId` and an exact echo of any submitted `ClientOrderId`. ACK may not include order details. An acknowledgement **does not prove a fill**. Check order history and trades for execution.
+- Batch: `Success` means the response is structurally valid and each reference is accounted for once. **Inspect every row's `Succeeded`, `ErrorLabel` and `ErrorMessage`**, even if the call succeeds. Rows stay in server order; match by `ClientOrderId`, not index. Successful items require a unique positive ID in `OrderId` or `Id`; if both appear they must agree. A rejected item may have neither ID. Do not retry the entire batch on a partial rejection.
+- The client checks returned symbol, side, order type, account and explicitly selected quote against the submitted order when present. Returned `amount` and nonempty `price` require exact decimal strings (not JSON numbers); these format checks do not establish that the values equal the request. A mismatch, missing or repeated reference, repeated ID across rows or wrong row count returns `Success=false` with readable data for reconciliation. A malformed or contradictory acknowledgement (including a non-boolean batch result or an error on a successful row) returns no typed data, not a partial list.
+- **Do not automatically retry an unconfirmed placement.** The order may already exist. Verify the original client reference and any returned exchange IDs before considering a new order. The client never resubmits for you.
 
 ## Spot unified market quotes
 

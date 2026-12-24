@@ -6,7 +6,7 @@
 public record GateSpotBatchOrder
 {
     /// <summary>
-    /// Order ID
+    /// Order ID from order_id. If absent, check Id; a rejected placement may have neither.
     /// </summary>
     [JsonProperty("order_id"), JsonConverter(typeof(GateFuturesOrderIdConverter))]
     public long OrderId { get; set; }
@@ -27,7 +27,7 @@ public record GateSpotBatchOrder
     public string ClientOrderId { get; set; }
 
     /// <summary>
-    /// Whether the batch of orders succeeded
+    /// Result for this item, not the whole batch or a fill confirmation. Inspect each item after a successful call.
     /// </summary>
     [JsonProperty("succeeded")]
     public bool Succeeded { get; set; }
@@ -45,7 +45,7 @@ public record GateSpotBatchOrder
     public string ErrorMessage { get; set; }
 
     /// <summary>
-    /// Order ID
+    /// Order ID from id. If absent, check OrderId.
     /// </summary>
     [JsonProperty("id")]
     public long Id { get; set; }

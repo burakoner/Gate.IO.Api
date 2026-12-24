@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 34, CR-14)
+  - [Spot placement acknowledgements](README.md#spot-placement-acknowledgements): verify positive order IDs, submitted references and returned order details, including sparse ACK responses. Duplicate client references in a batch now fail before HTTP.
+  - Inspect each batch item's `Succeeded` and error fields. A verified response can contain rejected orders. On a mismatch, use returned data only for reconciliation. Malformed results return no typed data. Never automatically retry an unconfirmed placement.
+  - Release build clean; 3,280 offline tests passed. No public signature or package version changes. [Three release findings remain](EXECUTION_PLAN.md#remaining-release-work).
+
 - Unreleased - 24 December 2026 (development turn 33, CR-13)
   - [Single and batch Spot placement](README.md#spot-order-placement): require an explicit account, type, side and positive amount. Require a positive limit price, validate TP/SL prices and trigger direction, and reject price or protection on market orders. A rejected batch sends no orders.
   - [Saved Spot orders](README.md#reading-saved-instructions-safely): use exact Gate choice strings. Numeric enum values, unknown or mis-cased choices and non-string identifiers no longer load. No public signature change.

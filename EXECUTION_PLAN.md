@@ -2,7 +2,23 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 33, 24 December 2026
+## Current turn — 34, 24 December 2026
+
+**NO-GO.** CR-14 closed. Nine of the original twelve findings and both subsequent Spot findings are addressed. CR-06, CR-07 and CR-12 remain. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201; package version stays 4.106.144.
+
+- **CR-14 — Spot placement acknowledgements.** Reproduced false success for an empty single response, duplicate IDs, a batch numeric `succeeded` with an error label, and an empty list. Checked [single placement](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch placement](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders). Require positive exact Int64 identity for single ACK/RESULT/FULL and successful batch rows, and verify submitted references. Gate examples can be sparse and even use unrelated example orders; do not require fills or match by position.
+- By user decision require distinct batch references before HTTP and explicit boolean results on return. A fully matched batch can contain rejections. Check each row; never automatically replay. Retain typed data for reconciliation on identity, count or order-detail mismatches, but not malformed acknowledgements. Validate against the submitted values, not subsequent DTO edits. See [recovery guidance](README.md#spot-placement-acknowledgements).
+- Use exact decimal strings for returned order amount and price; do not parse `"1,00"` as 100. Use the existing decimal response reader for numeric fields, including fractional timestamps. Updated seven existing test cases that had unrelated mock acknowledgements or no batch results.
+
+Verification: 60 of the first 66 regression cases failed before the fix. 79 new cases; 504 focused and 3,280 offline tests passed. Release solution built with zero warnings/errors. Both RawResponse modes covered; examples compiled only. No live calls, PublicIntegration, LiveCapture, publication or push.
+
+### Remaining release work
+
+- Turn 35 — **CR-06:** time zones in Stock Options, Earn and Launch.
+- Turn 36 — **CR-07:** exact amounts, including numeric-token precision limits. Reproduced `filled_total: "1,00"` becoming 100 on single Spot placement; verify both placement routes and related decimal fields. Confirm policy before treating a different but valid echoed amount or limit price as an order mismatch. Review turns 33–36, documentation and release blockers at the end of turn 36.
+- Turn 37 (subject to review) — **CR-12:** TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
+
+## Development turn 33, 24 December 2026
 
 **NO-GO.** CR-13 closed. Nine of the original twelve findings are resolved; CR-06, CR-07 and CR-12 remain, plus new CR-14. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201. Package version unchanged at 4.106.144.
 
@@ -11,12 +27,6 @@ This document tracks the catch-up from its starting baseline, `v4.106.116`, to t
 - [Saved requests](README.md#reading-saved-instructions-safely) no longer turn numeric or mis-cased choices into executable instructions or silently drop unknown options. Exact Gate enum values only; no string coercion for symbol, quote or client reference. Missing required choices still prevent submission even if a partial snapshot loads.
 
 Verification: 32 of the initial 37 regression cases failed before the fix. 42 new cases in total; 1,059 focused tests and 3,201 offline tests passed. Release solution built without warnings/errors. Examples compiled only. No PublicIntegration, LiveCapture, live orders, publication or push.
-
-### Remaining release work
-
-- Turn 34 — **CR-14, Spot placement responses (high).** Reproduced with a local handler: a single `{}` yields success and ID zero; a batch item with `"succeeded":2` and an error label yields success and `Succeeded=true`. Per user decision, treat this separately from preflight. Check the two contracts above, including ACK/RESULT/FULL, partial failures and optional identifiers. Define trustworthy confirmation and reconciliation behavior before changing post-submit results. Test both RawResponse modes and no automatic retry.
-- Turns 35–36 — CR-06 time zones (Stock Options, Earn, Launch), then CR-07 exact amounts including numeric-token precision limits. Review turns 33–36, documentation and release blockers at the end of turn 36.
-- Turn 37 (subject to review) — CR-12 TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
 
 ## Development turn 32, 24 December 2026
 
@@ -212,7 +222,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 33. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
+- Current catch-up development turn: 34. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
