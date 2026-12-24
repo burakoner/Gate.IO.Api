@@ -113,7 +113,11 @@ public class SpotRequestConstructionTests
     {
         var handler = new RecordingHttpMessageHandler(_ => JsonResponse("[]"));
         var client = CreateClient(handler);
-        var order = new GateSpotOrderRequest { Symbol = "BTC_USD", Price = 10, Type = GateSpotOrderType.Limit, ClientOrderId = "t-quote", TradeQuote = quote };
+        var order = new GateSpotOrderRequest
+        {
+            Symbol = "BTC_USD", Price = 10, Type = GateSpotOrderType.Limit, ClientOrderId = "t-quote", TradeQuote = quote,
+            Side = GateSpotOrderSide.Buy, Account = GateSpotAccountType.Unified, Amount = 1,
+        };
         await Assert.ThrowsAsync<ArgumentException>(() => client.Spot.PlaceOrderAsync(order));
         await Assert.ThrowsAsync<ArgumentException>(() => client.Spot.PlaceOrdersAsync([order]));
         await Assert.ThrowsAsync<ArgumentException>(() => client.Spot.CancelOrdersAsync(new GateSpotCancelOrdersRequest { Symbol = "BTC_USD", TradeQuote = quote }));
@@ -226,7 +230,11 @@ public class SpotRequestConstructionTests
     {
         var handler = new RecordingHttpMessageHandler(_ => JsonResponse("[]"));
         var client = CreateClient(handler);
-        var order = new GateSpotOrderRequest { Symbol = "BTC_USD", Type = GateSpotOrderType.Limit, ClientOrderId = "t-test", Account = GateSpotAccountType.Unified };
+        var order = new GateSpotOrderRequest
+        {
+            Symbol = "BTC_USD", Type = GateSpotOrderType.Limit, ClientOrderId = "t-test", Account = GateSpotAccountType.Unified,
+            Side = GateSpotOrderSide.Buy, Amount = 1,
+        };
         await Assert.ThrowsAsync<ArgumentException>(() => client.Spot.PlaceOrderAsync(order));
         await Assert.ThrowsAsync<ArgumentException>(() => client.Spot.PlaceOrdersAsync([order]));
         order.Price = 10;

@@ -1,67 +1,67 @@
 namespace Gate.IO.Api.Spot;
 
 /// <summary>
-/// Spot Order Request
+/// Spot placement requires an explicit account, order type and side. A readable saved request may still be incomplete.
 /// </summary>
 [JsonConverter(typeof(GateSavedInstructionConverter))]
 public record GateSpotOrderRequest
 {
     /// <summary>
-    /// User defined information. If not empty, must follow the rules below:  
+    /// Required in a batch; optional for single orders. Nonempty IDs must follow these rules:
     /// 1. prefixed with t-
     /// 2. no longer than 28 bytes without t- prefix
     /// 3. can only include 0-9, A-Z, a-z, underscore(_), hyphen(-) or dot(.)
     /// </summary>
-    [JsonProperty("text", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("text", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string ClientOrderId { get; set; }
 
     /// <summary>
     /// Currency pair
     /// </summary>
-    [JsonProperty("currency_pair")]
+    [JsonProperty("currency_pair"), JsonConverter(typeof(GateStrictValueConverter))]
     public string Symbol { get; set; }
 
     /// <summary>
     /// Actual quote currency for a unified market, selected from the market's TradeQuotes.
     /// Omit to retain the server's default. The wrapper never substitutes the currency pair's quote.
     /// </summary>
-    [JsonProperty("trade_quote", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonProperty("trade_quote", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateStrictValueConverter))]
     public string TradeQuote { get; set; }
 
     /// <summary>
-    /// Order Type
+    /// Explicit limit or market order. The client does not choose a default.
     /// </summary>
-    [JsonProperty("type"), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("type"), JsonConverter(typeof(GateExactEnumConverter<GateSpotOrderType>))]
     public GateSpotOrderType Type { get; set; }
 
     /// <summary>
-    /// Account type: spot, margin or unified. CrossMargin is retained for compatibility.
+    /// Required account type: spot, margin or unified. CrossMargin is retained for compatibility.
     /// </summary>
-    [JsonProperty("account"), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("account"), JsonConverter(typeof(GateExactEnumConverter<GateSpotAccountType>))]
     public GateSpotAccountType Account { get; set; }
 
     /// <summary>
-    /// Order side
+    /// Required side: buy or sell.
     /// </summary>
-    [JsonProperty("side"), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("side"), JsonConverter(typeof(GateExactEnumConverter<GateSpotOrderSide>))]
     public GateSpotOrderSide Side { get; set; }
 
     /// <summary>
-    /// Base-currency quantity for limit orders and market sells. For market buys, the amount is in the actual quote currency (TradeQuote when specified).
+    /// Positive base-currency quantity for limit orders and market sells. For market buys, the amount is in the actual quote currency (TradeQuote when specified).
     /// </summary>
     [JsonProperty("amount"), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal Amount { get; set; }
 
     /// <summary>
-    /// Price can't be empty when "type" is limit
+    /// Positive price required for limit orders. Omit for market orders.
     /// </summary>
     [JsonProperty("price", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateInstructionAmountConverter))]
     public decimal? Price { get; set; }
 
     /// <summary>
-    /// Time in force  - gtc: GoodTillCancelled - ioc: ImmediateOrCancelled, taker only - poc: PendingOrCancelled, makes a post-only order that always enjoys a maker fee - fok: FillOrKill, fill either completely or none Only &#x60;ioc&#x60; and &#x60;fok&#x60; are supported when &#x60;type&#x60;&#x3D;&#x60;market&#x60;
+    /// Market orders support IOC or FOK only. Omission is passed through to Gate.
     /// </summary>
-    [JsonProperty("time_in_force", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("time_in_force", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateExactEnumConverter<GateSpotTimeInForce>))]
     public GateSpotTimeInForce? TimeInForce { get; set; }
 
     /// <summary>
@@ -97,25 +97,27 @@ public record GateSpotOrderRequest
     public bool? RpiTakerAccess { get; set; }
 
     /// <summary>
-    /// Self-Trading Prevention Action. Users can use this field to set self-trade prevetion strategies
+    /// Self-Trading Prevention Action. Users can use this field to set self-trade prevention strategies
     /// </summary>
-    [JsonProperty("stp_act", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("stp_act", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateExactEnumConverter<GateSpotSelfTradeAction>))]
     public GateSpotSelfTradeAction? SelfTradeAction { get; set; }
 
     /// <summary>
     /// Processing Mode
     /// </summary>
-    [JsonProperty("action_mode", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(MapConverter))]
+    [JsonProperty("action_mode", NullValueHandling = NullValueHandling.Ignore), JsonConverter(typeof(GateExactEnumConverter<GateSpotActionMode>))]
     public GateSpotActionMode? ActionMode { get; set; }
 
     /// <summary>
-    /// Take-profit settings for a limit order. For buy orders, the trigger price must be greater than the order price; for sell orders, it must be lower.
+    /// Take-profit settings for a limit order. Supply at least one exact positive price string.
+    /// For buy orders, the trigger price must be greater than the order price; for sell orders, it must be lower.
     /// </summary>
     [JsonProperty("stop_profit", NullValueHandling = NullValueHandling.Ignore)]
     public GateSpotOrderTpsl StopProfit { get; set; }
 
     /// <summary>
-    /// Stop-loss settings for a limit order. For buy orders, the trigger price must be lower than the order price; for sell orders, it must be greater.
+    /// Stop-loss settings for a limit order. Supply at least one exact positive price string.
+    /// For buy orders, the trigger price must be lower than the order price; for sell orders, it must be greater.
     /// </summary>
     [JsonProperty("stop_loss", NullValueHandling = NullValueHandling.Ignore)]
     public GateSpotOrderTpsl StopLoss { get; set; }

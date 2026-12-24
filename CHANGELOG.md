@@ -1,5 +1,10 @@
 ## Change Log & Release Notes
 
+- Unreleased - 24 December 2026 (development turn 33, CR-13)
+  - [Single and batch Spot placement](README.md#spot-order-placement): require an explicit account, type, side and positive amount. Require a positive limit price, validate TP/SL prices and trigger direction, and reject price or protection on market orders. A rejected batch sends no orders.
+  - [Saved Spot orders](README.md#reading-saved-instructions-safely): use exact Gate choice strings. Numeric enum values, unknown or mis-cased choices and non-string identifiers no longer load. No public signature change.
+  - Release build clean; 3,201 offline tests passed. [Four release findings remain](EXECUTION_PLAN.md#remaining-release-work), including CR-14 on Spot placement acknowledgements. Do not automatically retry an uncertain order.
+
 - Unreleased - 24 December 2026 (development turn 32, CR-08 to CR-10 and review of turns 29–32)
   - [REST response checks](README.md#validating-rest-responses): reject ambiguous responses, missing Stock ledger or execution lists and conflicting financing or option acknowledgements. Unverified OTC bank and option detail reads return no typed data.
   - [Saved instruction migration](README.md#reading-saved-instructions-safely): use decimal strings for Spot order amounts and real booleans for Spot financing and Futures flags. Previously coerced records now fail. Spot batch amendments also reject malformed or contradictory item success.

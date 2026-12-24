@@ -29,23 +29,66 @@ public class GateSpotRestApiClient
             throw new ArgumentException("Supply a non-empty actual quote currency or null to omit it.", nameof(quote));
     }
 
-    private static void ValidateOrderRequest(GateSpotOrderRequest request)
+    private static void ValidateOrderRequest(GateSpotOrderRequest request, bool batch = false)
     {
         if (request == null) throw new ArgumentNullException(nameof(request));
         if (string.IsNullOrWhiteSpace(request.Symbol))
             throw new ArgumentException("Currency pair is required.", nameof(request.Symbol));
         ValidateTradeQuote(request.TradeQuote);
-        if (request.RpiTakerAccess == true && request.TimeInForce is not (GateSpotTimeInForce.ImmediateOrCancel or GateSpotTimeInForce.FillOrKill)
-            && !(request.Type == GateSpotOrderType.Market && request.TimeInForce == null))
-            throw new ArgumentException("RPI taker access requires effective IOC or FOK", nameof(request.TimeInForce));
-        if (request.Type == GateSpotOrderType.Limit && !request.Price.HasValue)
-            throw new ArgumentException("A limit order requires a price.", nameof(request.Price));
+        if (string.IsNullOrEmpty(request.ClientOrderId) ? batch : !GateSpotAmendRequest.IsClientOrderId(request.ClientOrderId))
+            throw new ArgumentException("A valid custom order ID is required when supplied or in a batch.", nameof(request.ClientOrderId));
+        if (!Enum.IsDefined(typeof(GateSpotAccountType), request.Account))
+            throw new ArgumentException("Select an account explicitly.", nameof(request.Account));
+        if (request.Type is not (GateSpotOrderType.Limit or GateSpotOrderType.Market))
+            throw new ArgumentException("Select a limit or market order.", nameof(request.Type));
+        if (request.Side is not (GateSpotOrderSide.Buy or GateSpotOrderSide.Sell))
+            throw new ArgumentException("Select buy or sell.", nameof(request.Side));
+        if (request.Amount <= 0)
+            throw new ArgumentException("Amount must be positive.", nameof(request.Amount));
+        if (request.TimeInForce is { } tif && !Enum.IsDefined(typeof(GateSpotTimeInForce), tif))
+            throw new ArgumentException("Invalid time in force.", nameof(request.TimeInForce));
+        if (request.ActionMode is { } mode && !Enum.IsDefined(typeof(GateSpotActionMode), mode))
+            throw new ArgumentException("Invalid action mode.", nameof(request.ActionMode));
+        if (request.SelfTradeAction is { } action && !Enum.IsDefined(typeof(GateSpotSelfTradeAction), action))
+            throw new ArgumentException("Invalid self-trade action.", nameof(request.SelfTradeAction));
         if (request.Iceberg < 0)
             throw new ArgumentException("Fully hidden iceberg orders are not supported.", nameof(request.Iceberg));
-        if (request.Type == GateSpotOrderType.Market && request.TimeInForce.HasValue
-            && request.TimeInForce != GateSpotTimeInForce.ImmediateOrCancel
-            && request.TimeInForce != GateSpotTimeInForce.FillOrKill)
-            throw new ArgumentException("Only IOC and FOK are supported for market orders.", nameof(request.TimeInForce));
+        if (batch && request.RpiTakerAccess.HasValue)
+            throw new ArgumentException("Batch orders do not support rpi_taker_access.", nameof(request.RpiTakerAccess));
+
+        var taker = request.TimeInForce is GateSpotTimeInForce.ImmediateOrCancel or GateSpotTimeInForce.FillOrKill;
+        if (request.Type == GateSpotOrderType.Market)
+        {
+            if (request.Price.HasValue)
+                throw new ArgumentException("Omit price for a market order.", nameof(request.Price));
+            if (request.StopProfit != null || request.StopLoss != null)
+                throw new ArgumentException("Only limit orders support take profit and stop loss.", nameof(request));
+            if (request.TimeInForce.HasValue && !taker)
+                throw new ArgumentException("Only IOC and FOK are supported for market orders.", nameof(request.TimeInForce));
+            return; // An omitted time in force defaults to IOC for market orders.
+        }
+
+        if (request.RpiTakerAccess == true && !taker)
+            throw new ArgumentException("RPI taker access requires effective IOC or FOK.", nameof(request.TimeInForce));
+        if (request.Price is not > 0)
+            throw new ArgumentException("A limit order requires a positive price.", nameof(request.Price));
+        var buy = request.Side == GateSpotOrderSide.Buy;
+        ValidatePlacementProtection(request.StopProfit, request.Price.Value, buy, nameof(request.StopProfit));
+        ValidatePlacementProtection(request.StopLoss, request.Price.Value, !buy, nameof(request.StopLoss));
+    }
+
+    private static void ValidatePlacementProtection(GateSpotOrderTpsl protection, decimal limit, bool above, string name)
+    {
+        if (protection == null) return;
+        if (protection.TriggerPrice == null && protection.OrderPrice == null)
+            throw new ArgumentException("Empty protection is only valid when cancelling protection on amendment.", name);
+        if (protection.OrderPrice != null && (!GateFuturesOrderDecimalStringConverter.TryParseExact(protection.OrderPrice, out var price) || price <= 0))
+            throw new ArgumentException("Protection order price must be an exact positive decimal.", name);
+        if (protection.TriggerPrice == null) return;
+        if (!GateFuturesOrderDecimalStringConverter.TryParseExact(protection.TriggerPrice, out var trigger) || trigger <= 0)
+            throw new ArgumentException("Trigger price must be an exact positive decimal.", name);
+        if (above ? trigger <= limit : trigger >= limit)
+            throw new ArgumentException(above ? "Trigger must exceed the limit price." : "Trigger must be below the limit price.", name);
     }
 
     private static string OrderIdentity(long? orderId, string clientOrderId)
@@ -436,7 +479,7 @@ public class GateSpotRestApiClient
     }
 
     /// <summary>
-    /// Create a batch of orders
+    /// Create a batch of orders. All items must pass the same placement checks as single orders before submission.
     /// 
     /// Batch orders requirements:
     /// custom order field text is required
@@ -457,13 +500,7 @@ public class GateSpotRestApiClient
         var markets = orders.GroupBy(x => x?.Symbol).ToList();
         if (markets.Count > 4 || markets.Any(x => x.Count() > 10))
             throw new ArgumentException("A batch supports at most four currency pairs and ten orders per pair.", nameof(requests));
-        foreach (var request in orders)
-        {
-            ValidateOrderRequest(request);
-            if (request.RpiTakerAccess.HasValue)
-                throw new ArgumentException("Batch orders do not support rpi_taker_access.", nameof(requests));
-            ExchangeHelpers.ValidateClientOrderId(request.ClientOrderId, false);
-        }
+        foreach (var request in orders) ValidateOrderRequest(request, batch: true);
 
         var parameters = new ParameterCollection();
         parameters.SetBody(orders);
@@ -548,8 +585,8 @@ public class GateSpotRestApiClient
     /// <param name="type">Order Type</param>
     /// <param name="side">Order side</param>
     /// <param name="timeInForce">Time in force</param>
-    /// <param name="amount">When type is limit, it refers to base currency. For instance, BTC_USDT means BTC</param>
-    /// <param name="price">Price can't be empty when type= limit</param>
+    /// <param name="amount">Positive amount in the actual quote currency for market buys, otherwise in the base currency.</param>
+    /// <param name="price">Positive price required for limit orders. Omit for market orders.</param>
     /// <param name="iceberg">Amount to display for the iceberg order. Null or 0 for normal orders. Hiding all amount is not supported.</param>
     /// <param name="autoBorrow">Used in margin or cross margin trading to allow automatic loan of insufficient amount if balance is not enough.</param>
     /// <param name="autoRepay">Enable or disable automatic repayment for automatic borrow loan generated by cross margin order. Default is disabled. Note that:</param>
@@ -602,14 +639,14 @@ public class GateSpotRestApiClient
     /// Iceberg quantities must not hide the entire order; hidden fills pay taker fees. Use stp_act for self-trade prevention.
     /// TradeQuote selects the actual quote currency in a unified market; it is never inferred from Symbol.
     /// </summary>
-    /// <param name="request">Order Request</param>
+    /// <param name="request">Select an account, type, side and positive amount. Limit orders require a positive price.
+    /// Market orders reject price and TP/SL settings.</param>
     /// <param name="ct">Cancellation Token</param>
     /// <returns></returns>
-    /// <exception cref="ArgumentException"></exception>
+    /// <exception cref="ArgumentException">Invalid order; no request is sent.</exception>
     public Task<RestCallResult<GateSpotOrder>> PlaceOrderAsync(GateSpotOrderRequest request, CancellationToken ct = default)
     {
         ValidateOrderRequest(request);
-        ExchangeHelpers.ValidateClientOrderId(request.ClientOrderId, true);
 
         var parameters = new ParameterCollection()
         {

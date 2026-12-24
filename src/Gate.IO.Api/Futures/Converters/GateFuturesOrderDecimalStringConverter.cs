@@ -14,11 +14,13 @@ public class GateFuturesOrderDecimalStringConverter : GateDecimalStringConverter
         if (reader.TokenType == JsonToken.String) text = (string)reader.Value;
         else if (reader.TokenType == JsonToken.Integer)
             text = Convert.ToString(reader.Value, CultureInfo.InvariantCulture);
-        if (text != null && decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
-            && Normalize(text) is string exact && exact == Normalize(value.ToString(CultureInfo.InvariantCulture)))
-            return value;
+        if (TryParseExact(text, out var value)) return value;
         throw new JsonSerializationException($"Expected an exact decimal string at {reader.Path}; no rounding or zero substitution is allowed");
     }
+
+    internal static bool TryParseExact(string text, out decimal value)
+        => decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+            && Normalize(text) is string exact && exact == Normalize(value.ToString(CultureInfo.InvariantCulture));
 
     // Compare significand/exponent without allocating powers of ten, including tiny underflowing inputs.
     private static string Normalize(string text)

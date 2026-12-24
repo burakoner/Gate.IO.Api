@@ -2,7 +2,23 @@
 
 This document tracks the catch-up from its starting baseline, `v4.106.116`, to the current official endpoint contracts. It is a living execution contract: findings can change the order and scope, and a group below can require several small development turns.
 
-## Current turn — 32, 24 December 2026
+## Current turn — 33, 24 December 2026
+
+**NO-GO.** CR-13 closed. Nine of the original twelve findings are resolved; CR-06, CR-07 and CR-12 remain, plus new CR-14. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201. Package version unchanged at 4.106.144.
+
+- **CR-13 — Spot placement preflight.** Checked [single](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) and [batch placement](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders). Previously an invalid side, missing amount or unset type/account could reach HTTP as `"0"`. Both routes now require valid side, positive amount and, by user decision, explicit type and account even when Gate permits omission. Verify optional choices and exact client references before sending any item.
+- Limit orders require a positive price. Reject price or protection on market orders. For new limit protection, check exact positive prices and strict trigger direction, preserving the original strings and supporting either price alone. Amendment cancellation via `{}` is unchanged.
+- [Saved requests](README.md#reading-saved-instructions-safely) no longer turn numeric or mis-cased choices into executable instructions or silently drop unknown options. Exact Gate enum values only; no string coercion for symbol, quote or client reference. Missing required choices still prevent submission even if a partial snapshot loads.
+
+Verification: 32 of the initial 37 regression cases failed before the fix. 42 new cases in total; 1,059 focused tests and 3,201 offline tests passed. Release solution built without warnings/errors. Examples compiled only. No PublicIntegration, LiveCapture, live orders, publication or push.
+
+### Remaining release work
+
+- Turn 34 — **CR-14, Spot placement responses (high).** Reproduced with a local handler: a single `{}` yields success and ID zero; a batch item with `"succeeded":2` and an error label yields success and `Succeeded=true`. Per user decision, treat this separately from preflight. Check the two contracts above, including ACK/RESULT/FULL, partial failures and optional identifiers. Define trustworthy confirmation and reconciliation behavior before changing post-submit results. Test both RawResponse modes and no automatic retry.
+- Turns 35–36 — CR-06 time zones (Stock Options, Earn, Launch), then CR-07 exact amounts including numeric-token precision limits. Review turns 33–36, documentation and release blockers at the end of turn 36.
+- Turn 37 (subject to review) — CR-12 TradFi protection policy with user decision. Reassess release readiness and version only after resolving blockers.
+
+## Development turn 32, 24 December 2026
 
 **NO-GO.** Nine of the original twelve findings addressed. Three remain, plus CR-13 from this review. The [Gate index](https://www.gate.com/docs/developers/apiv4/en/#changelog) still lists v4.106.201; package version stays 4.106.144.
 
@@ -17,14 +33,9 @@ Reviewed the diff from b089b40, related HTTP tests and migration notes against t
 - **High, fixed:** [Spot placement](https://www.gate.com/docs/developers/apiv4/en/spot/#create-order) converted the invalid text `"1,5"` to `15` and enabled borrowing from a numeric flag. Require exact quoted decimal amounts and real financing booleans. [Standard Futures](https://www.gate.com/docs/developers/apiv4/en/futures/#place-futures-order), [BBO](https://www.gate.com/docs/developers/apiv4/en/futures/#level-based-bbo-contract-order-placement) and [trail](https://www.gate.com/docs/developers/apiv4/en/futures/#create-trail-order) now reject coerced close, reduce-only, trigger-direction and position-binding flags. These saved-record changes were user-approved. Rechecked the Spot null vs empty-object TP/SL distinction.
 - **High, fixed:** [OTC bank detail](https://www.gate.com/docs/developers/apiv4/en/otc/#query-bank-details-and-categorized-materials) accepted another or no bank ID. [Stock Options detail](https://github.com/gate/gateapi-csharp/blob/dbc1591f94b6920244f237f7969006a2d2384661/docs/StockOptionsApi.md#queryoptionorderdetail) exposed another order on error. Withhold both; preserve trustworthy mismatched option writes for reconciliation. Reject trailing NUL in option IDs. Rechecked P2P form preservation, merchant confirmation and distinct TradFi task, log and order IDs.
 - **High, fixed:** [CrossEx transfers](https://www.gate.com/docs/developers/apiv4/en/crossex/#fund-transfer), [quotes](https://www.gate.com/docs/developers/apiv4/en/crossex/#flash-swap-inquiry) and [margin mode](https://www.gate.com/docs/developers/apiv4/en/crossex/#get-futures-position-margin-mode) allowed case aliases to replace fields. [Spot batch amendments](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-modification-of-orders) accepted numeric success. Reject non-boolean or contradictory item results. Correction: Gate documents response order; retain the stronger one-to-one identity check, not positional trust.
-- **High, open:** CR-13 below. Passing offline tests do not certify every client or the live exchange.
+- **High, open at review:** CR-13 (resolved in turn 33). Passing offline tests do not certify every client or the live exchange.
 
 Verification: 77 added cases; 1,015 tests passed in the focused turns 29–32 run. Release solution built with zero warnings/errors; 3,159 offline tests passed. Examples compiled only. No PublicIntegration, LiveCapture, live requests to trading endpoints, package version change, publication or push.
-
-### Remaining release work
-
-- Turn 33 — **CR-13, Spot placement preflight.** Reproduced invalid side becoming "0", missing amount becoming "0" and omitted type/account being sent as "0". Review single and [batch placement](https://www.gate.com/docs/developers/apiv4/en/spot/#batch-place-orders). Require valid side and positive amount before HTTP. Confirm explicit type/account vs documented omission with the user; never choose a trading account or order type silently. Test both restored snapshots and direct requests. Prioritize this ahead of the time-zone work.
-- Turns 34–36 — CR-06 time zones (Stock Options, Earn, Launch), CR-07 exact amounts (including remaining numeric-token precision limits), CR-12 TradFi protection policy with user decision. Review turns 33–36 and reassess blockers, current references, migration notes and verification before deciding on release or version.
 
 ## Development turn 31, 24 December 2026
 
@@ -201,7 +212,7 @@ All abbreviated release numbers below have the prefix `v4.106.`. The table retai
 - Never place, cancel, transfer, upload, or otherwise mutate financial accounts in live verification. Signed request construction is tested with a recording HTTP handler and dummy credentials.
 - Check that user-supplied identifiers cannot change the target path or broaden the scope of mutating requests. The POV cancellation tests exposed this risk even after the documented route correction.
 - After four development turns, review changes, documentation, and this plan. Do not continue past five turns without that retrospective and an explicit scope/order revision where needed.
-- Current catch-up development turn: 32. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
+- Current catch-up development turn: 33. Retrospectives after turns 4, 8, 12, 16, 20, 24, 28 and 32 are complete. The indexed catch-up through 201 is closed; release fixes are in progress. Next retrospective after turn 36.
 - Keep existing numeric identifier accessors as `long` when the wire format is a numeric string, as explicitly requested by the user. Reject nonnumeric/out-of-range values rather than rounding or introducing string identifiers. Document acknowledgement/task identity separately from actual order identity.
 - A previously completed out-of-order endpoint is rechecked when its original release is reached, without duplicating implementation or declaring unfinished sibling endpoints complete.
 
